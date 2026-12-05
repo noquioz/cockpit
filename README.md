@@ -32,7 +32,7 @@ Le [guide d'installation](docs/installation.md) détaille chaque étape : choix 
 - **Skills** : un catalogue d'intégrations prêtes (GitHub, Google, Notion, Supabase, n8n, Coolify, Infomaniak, Bexio, revue de code…), plus les tiens, liés pour les deux agents.
 - **Instructions globales** : une base commune, tes règles personnelles et celles propres à chaque Mac, assemblées en un seul fichier pour Claude Code et Codex.
 - **Secrets** : rangés dans ton gestionnaire (Proton Pass, 1Password, Bitwarden ou trousseau macOS). Ton profil ne contient que des références, les agents lancent leurs commandes par `with-secrets`.
-- **Retour arrière** : chaque opération est précédée d'un instantané, et une seule commande remet ta machine comme avant.
+- **Retour arrière** : chaque opération est précédée d'un instantané, et une seule commande remet tes instructions, tes skills et tes MCP comme avant.
 
 ## Pour qui
 
