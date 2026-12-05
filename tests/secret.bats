@@ -178,9 +178,19 @@ cmd_secret demo-compte --file "$1"' "$REPO" "$SECRET_FILE"
 # --dialogue : saisie par une fenêtre macOS (osascript factice, jamais de vraie fenêtre).
 dialogue_stubs() {
   export OSA_ENV="$BATS_TEST_TMPDIR/osa.env" OSA_COUNT="$BATS_TEST_TMPDIR/osa.count"
+  export OSA_SCRIPT="$BATS_TEST_TMPDIR/osa.script"
+  # Comme le vrai osascript : le script par -e, puis les arguments après --, reçus par argv.
   stub osascript '
 echo "osascript $*" >> "$STUB_LOG"
-{ echo "TITRE=${COCKPIT_TITRE:-}"; echo "LIEN=${COCKPIT_LIEN:-}"; } >> "$OSA_ENV"
+: > "$OSA_SCRIPT"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -e) printf "%s\n" "$2" >> "$OSA_SCRIPT"; shift 2 ;;
+    --) shift; break ;;
+    *) break ;;
+  esac
+done
+{ echo "TITRE=${1-ABSENT}"; echo "LIEN=${2-ABSENT}"; echo "ARGS=$#"; } >> "$OSA_ENV"
 n=$(cat "$OSA_COUNT" 2>/dev/null || echo 0); echo $((n + 1)) > "$OSA_COUNT"
 case "${STUB_OSA:-ok}" in
   ok) printf "Tvaleur-de-la-fenetre\n" ;;
@@ -219,14 +229,72 @@ exit 0'
   ! grep -q "item create" "$STUB_LOG" || false
 }
 
-@test "--dialogue : titre et lien passent par l'environnement, jamais dans le script AppleScript" {
+@test "--dialogue : titre et lien passent en arguments (argv), jamais dans le script AppleScript" {
   dialogue_stubs
-  secret demo-compte --dialogue --titre "Jeton d'Anne \"Dupré\"" --lien "https://exemple.ch/jeton"
+  secret demo-compte --dialogue --titre "-e Jeton d'Anne « \"Dupré\" »" --lien "https://exemple.ch/jeton"
   [ "$status" -eq 0 ]
-  grep -qF "TITRE=Jeton d'Anne \"Dupré\"" "$OSA_ENV"
-  grep -qF "LIEN=https://exemple.ch/jeton" "$OSA_ENV"
-  ! grep -F "Dupré" "$STUB_LOG" || false
-  ! grep -F "exemple.ch" <(grep '^osascript' "$STUB_LOG") || false
+  # Arguments intacts après -- (accents, guillemets, tiret initial).
+  grep -qxF "TITRE=-e Jeton d'Anne « \"Dupré\" »" "$OSA_ENV"
+  grep -qxF "LIEN=https://exemple.ch/jeton" "$OSA_ENV"
+  grep -qxF "ARGS=2" "$OSA_ENV"
+  # Script fixe : il lit argv et ne contient ni le titre ni le lien.
+  grep -qF "on run argv" "$OSA_SCRIPT"
+  ! grep -F "Dupré" "$OSA_SCRIPT" || false
+  ! grep -F "exemple.ch" "$OSA_SCRIPT" || false
+  ! grep -F "system attribute" "$OSA_SCRIPT" || false
+}
+
+@test "--dialogue sans --lien : deuxième argument vide, valeur saisie jamais en argument" {
+  dialogue_stubs
+  secret demo-compte --dialogue
+  [ "$status" -eq 0 ]
+  grep -qxF "LIEN=" "$OSA_ENV"
+  grep -qxF "ARGS=2" "$OSA_ENV"
+  grep -qF "TITRE=Cockpit : saisie de « demo-compte »" "$OSA_ENV"
+  ! grep -qF valeur-de-la-fenetre "$OSA_ENV" || false
+  ! grep -qF valeur-de-la-fenetre "$STUB_LOG" || false
+}
+
+# secret_dialogue_session <code> : cmd_secret --dialogue avec un fournisseur dont
+# provider_session renvoie ce code.
+secret_dialogue_session() {
+  run bash -c 'set -euo pipefail; . "$0/lib/common.sh"; for f in "$0"/lib/*.sh; do . "$f"; done
+provider_load() {
+  provider_session() { return "$SESSION_CODE"; }
+  provider_store() { cat >/dev/null; echo store >> "$STUB_LOG"; }
+  provider_verify() { :; }
+}
+cmd_secret demo-compte --dialogue' "$REPO"
+}
+
+@test "--dialogue : session vérifiée avant la fenêtre, codes 3, 4 et 6 propagés sans fenêtre" {
+  dialogue_stubs
+  for code in 3 4 6; do
+    rm -f "$OSA_COUNT"
+    SESSION_CODE=$code secret_dialogue_session
+    [ "$status" -eq "$code" ]
+    [ ! -e "$OSA_COUNT" ]
+    ! grep -q store "$STUB_LOG" || false
+  done
+  SESSION_CODE=0 secret_dialogue_session
+  [ "$status" -eq 0 ]
+  [ "$(cat "$OSA_COUNT")" -eq 1 ]
+  grep -q store "$STUB_LOG"
+}
+
+@test "--dialogue sans profil : code 3, aucune fenêtre" {
+  dialogue_stubs
+  rm -rf "$COCKPIT_ROOT/profile"
+  secret demo-compte --dialogue
+  [ "$status" -eq 3 ]
+  [ ! -e "$OSA_COUNT" ]
+}
+
+@test "--dialogue dans le bac à sable de Codex : code 6, aucune fenêtre" {
+  dialogue_stubs
+  CODEX_SANDBOX=seatbelt secret demo-compte --dialogue
+  [ "$status" -eq 6 ]
+  [ ! -e "$OSA_COUNT" ]
 }
 
 @test "--dialogue --lien : le bouton Ouvrir la page ouvre le lien puis rouvre la fenêtre" {
@@ -280,6 +348,8 @@ exit 0'
   secret demo-compte --dialogue --file "$SECRET_FILE"
   [ "$status" -eq 2 ]
   [ ! -e "$OSA_COUNT" ]
+  # Le fichier reçu ne reste pas sur le disque.
+  [ ! -e "$SECRET_FILE" ]
   ! grep -q "item create" "$STUB_LOG" || false
 }
 
