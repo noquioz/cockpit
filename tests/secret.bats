@@ -174,3 +174,123 @@ cmd_secret demo-compte --file "$1"' "$REPO" "$SECRET_FILE"
   [ "$status" -eq 1 ]
   [ ! -s "$STUB_LOG" ]
 }
+
+# --dialogue : saisie par une fenêtre macOS (osascript factice, jamais de vraie fenêtre).
+dialogue_stubs() {
+  export OSA_ENV="$BATS_TEST_TMPDIR/osa.env" OSA_COUNT="$BATS_TEST_TMPDIR/osa.count"
+  stub osascript '
+echo "osascript $*" >> "$STUB_LOG"
+{ echo "TITRE=${COCKPIT_TITRE:-}"; echo "LIEN=${COCKPIT_LIEN:-}"; } >> "$OSA_ENV"
+n=$(cat "$OSA_COUNT" 2>/dev/null || echo 0); echo $((n + 1)) > "$OSA_COUNT"
+case "${STUB_OSA:-ok}" in
+  ok) printf "Tvaleur-de-la-fenetre\n" ;;
+  annule) echo "execution error: User canceled. (-128)" >&2; exit 1 ;;
+  panne) echo "execution error: pas de session (-1743)" >&2; exit 1 ;;
+  lien) if [ "$n" -eq 0 ]; then printf "L\n"; else printf "T  valeur-apres-lien \n"; fi ;;
+esac
+exit 0'
+  stub open 'echo "open $*" >> "$STUB_LOG"'
+}
+
+@test "--dialogue : la valeur saisie est rangée, absente de la sortie, du journal et des arguments" {
+  dialogue_stubs
+  secret demo-compte --dialogue
+  [ "$status" -eq 0 ]
+  [ "$(jq -r '.sections[0].fields[0].value' "$STDIN_LOG")" = valeur-de-la-fenetre ]
+  [[ "$output" != *valeur-de-la-fenetre* ]]
+  ! grep -q valeur-de-la-fenetre "$STUB_LOG" || false
+  grep -q "pass-cli item create custom --vault-name Cockpit" "$STUB_LOG"
+  grep -q "reason=Saisie de demo-compte" "$STUB_LOG"
+}
+
+@test "--dialogue annulé : code 1, rien de rangé" {
+  dialogue_stubs
+  STUB_OSA=annule secret demo-compte --dialogue
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Saisie annulée : rien n'a été enregistré."* ]]
+  ! grep -q "item create" "$STUB_LOG" || false
+}
+
+@test "--dialogue sans session graphique : code 1 et saisie dans l'app du gestionnaire proposée" {
+  dialogue_stubs
+  STUB_OSA=panne secret demo-compte --dialogue
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"app du gestionnaire"* ]]
+  ! grep -q "item create" "$STUB_LOG" || false
+}
+
+@test "--dialogue : titre et lien passent par l'environnement, jamais dans le script AppleScript" {
+  dialogue_stubs
+  secret demo-compte --dialogue --titre "Jeton d'Anne \"Dupré\"" --lien "https://exemple.ch/jeton"
+  [ "$status" -eq 0 ]
+  grep -qF "TITRE=Jeton d'Anne \"Dupré\"" "$OSA_ENV"
+  grep -qF "LIEN=https://exemple.ch/jeton" "$OSA_ENV"
+  ! grep -F "Dupré" "$STUB_LOG" || false
+  ! grep -F "exemple.ch" <(grep '^osascript' "$STUB_LOG") || false
+}
+
+@test "--dialogue --lien : le bouton Ouvrir la page ouvre le lien puis rouvre la fenêtre" {
+  dialogue_stubs
+  STUB_OSA=lien secret demo-compte --dialogue --lien "https://exemple.ch/jeton"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$OSA_COUNT")" -eq 2 ]
+  grep -qF "open https://exemple.ch/jeton" "$STUB_LOG"
+  [ "$(jq -r '.sections[0].fields[0].value' "$STDIN_LOG")" = valeur-apres-lien ]
+}
+
+@test "--dialogue --lien non https : code 2, aucune fenêtre" {
+  dialogue_stubs
+  secret demo-compte --dialogue --lien "file:///etc/passwd"
+  [ "$status" -eq 2 ]
+  [ ! -e "$OSA_COUNT" ]
+}
+
+@test "--dialogue --vers-fichier : fichier en 600, rien chez le fournisseur" {
+  dialogue_stubs
+  dest="$BATS_TEST_TMPDIR/jeton.txt"
+  secret --dialogue --vers-fichier "$dest"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$dest")" = valeur-de-la-fenetre ]
+  [ "$(stat -f '%Lp' "$dest" 2>/dev/null || stat -c '%a' "$dest")" = 600 ]
+  [[ "$output" != *valeur-de-la-fenetre* ]]
+  ! grep -q "pass-cli" "$STUB_LOG" || false
+  ! grep -q valeur-de-la-fenetre "$STUB_LOG" || false
+}
+
+@test "--vers-fichier sur un chemin existant : code 2, fichier intact, aucune fenêtre" {
+  dialogue_stubs
+  dest="$BATS_TEST_TMPDIR/existe.txt"
+  printf 'ancien' > "$dest"
+  secret --dialogue --vers-fichier "$dest"
+  [ "$status" -eq 2 ]
+  [ "$(cat "$dest")" = ancien ]
+  [ ! -e "$OSA_COUNT" ]
+}
+
+@test "--vers-fichier annulé : aucun fichier créé" {
+  dialogue_stubs
+  dest="$BATS_TEST_TMPDIR/jeton.txt"
+  STUB_OSA=annule secret --dialogue --vers-fichier "$dest"
+  [ "$status" -eq 1 ]
+  [ ! -e "$dest" ]
+}
+
+@test "--dialogue et --file ensemble : code 2" {
+  dialogue_stubs
+  secret demo-compte --dialogue --file "$SECRET_FILE"
+  [ "$status" -eq 2 ]
+  [ ! -e "$OSA_COUNT" ]
+  ! grep -q "item create" "$STUB_LOG" || false
+}
+
+@test "--dialogue sans élément ni --vers-fichier : code 2" {
+  dialogue_stubs
+  secret --dialogue
+  [ "$status" -eq 2 ]
+  [ ! -e "$OSA_COUNT" ]
+}
+
+@test "--vers-fichier sans --dialogue : code 2" {
+  secret demo-compte --vers-fichier "$BATS_TEST_TMPDIR/x"
+  [ "$status" -eq 2 ]
+}
