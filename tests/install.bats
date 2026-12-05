@@ -130,3 +130,33 @@ lancer() { run /bin/bash "$REPO/install.sh" < /dev/null; }
   [ "$status" -eq 0 ]
   grep -q "gh repo clone noquioz/cockpit " "$STUB_LOG"
 }
+
+@test "--sans-setup : clone, retour arrière annoncé, setup non lancé, étape suivante donnée" {
+  run /bin/bash "$REPO/install.sh" --sans-setup < /dev/null
+  [ "$status" -eq 0 ]
+  [ -x "$HOME/Cockpit/bin/cockpit" ]
+  [[ "$output" == *"bash ~/.cockpit-backup/dernier/restaurer.sh"* ]]
+  [[ "$output" == *"Cockpit est cloné. Étape suivante : ~/Cockpit/bin/cockpit setup --questions"* ]]
+  ! grep -q "cockpit setup" "$STUB_LOG" || false
+}
+
+@test "--sans-setup : forme curl, bash -c avec -- en \$0" {
+  run /bin/bash -c "$(cat "$REPO/install.sh")" -- --sans-setup < /dev/null
+  [ "$status" -eq 0 ]
+  [ -x "$HOME/Cockpit/bin/cockpit" ]
+  ! grep -q "cockpit setup" "$STUB_LOG" || false
+}
+
+@test "option inconnue : code 2, rien de cloné" {
+  run /bin/bash "$REPO/install.sh" --bidon < /dev/null
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"--bidon"* ]]
+  [ ! -e "$HOME/Cockpit" ]
+}
+
+@test "gh non connecté sans terminal : donne la commande de connexion exacte" {
+  unset COCKPIT_CLONE_URL
+  GH_AUTH=1 lancer
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"gh auth login --web --git-protocol https --hostname github.com"* ]]
+}
