@@ -278,6 +278,8 @@ STUB
   [ "$(jq -r .provider.type "$P/cockpit.json")" = keychain ]
   [ -L "$HOME/.claude/CLAUDE.md" ]
   ! grep -q "^gh " "$STUB_LOG" || false
+  # L'agent enchaîne lui-même sur l'onboarding : pas de consigne à taper.
+  [[ "$output" != *"/cockpit onboard"* ]]
 }
 
 @test "setup sans clavier : dépôt GitHub créé sous le nom donné" {
@@ -389,6 +391,64 @@ STUB
   [ "$status" -eq 3 ]
   run "$COCKPIT" connexion --fournisseur inconnu </dev/null
   [ "$status" -eq 2 ]
+}
+
+# sans_cli <commande> : la retire des factices et réduit le PATH (jq et git gardés).
+sans_cli() {
+  rm -f "$STUBS/$1"
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  ln -sf "$(command -v jq)" "$BATS_TEST_TMPDIR/bin/jq"
+  export PATH="$STUBS:$BATS_TEST_TMPDIR/bin:/usr/bin:/bin"
+}
+
+@test "Mac neuf sans pass-cli : connexion demandée (pas fini), qui installe le CLI puis connecte" {
+  sans_cli pass-cli
+  questions --profil nouveau --nom A --depot-github non --fournisseur proton
+  [ "$(jq -r .id <<<"$output")" = connexion ]
+  [ "$(jq -r .commande <<<"$output")" = "$REPO/bin/cockpit connexion --fournisseur proton" ]
+  run "$COCKPIT" setup --profil nouveau --nom A --depot-github non --fournisseur proton </dev/null
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"Connexion requise : lance cockpit connexion."* ]]
+  [ ! -e "$P" ]
+  # brew factice : installer proton-pass-cli crée un pass-cli dont la connexion réussit.
+  stub brew 'echo "brew $*" >> "$STUB_LOG"
+if [ "$*" = "install proton-pass-cli" ]; then
+  printf "#!/usr/bin/env bash\necho \"pass-cli \$*\" >> \"\$STUB_LOG\"\ncase \"\$1\" in login) touch \"\$BATS_TEST_TMPDIR/ok\" ;; info) [ -e \"\$BATS_TEST_TMPDIR/ok\" ] ;; esac\n" > "$BATS_TEST_TMPDIR/stubs/pass-cli"
+  chmod +x "$BATS_TEST_TMPDIR/stubs/pass-cli"
+fi'
+  run "$COCKPIT" connexion --fournisseur proton </dev/null
+  [ "$status" -eq 0 ]
+  grep -qx "brew install proton-pass-cli" "$STUB_LOG"
+  grep -q "pass-cli login" "$STUB_LOG"
+  questions --profil nouveau --nom A --depot-github non --fournisseur proton
+  [ "$(jq -c . <<<"$output")" = '{"fini":true}' ]
+}
+
+@test "profil Proton enregistré, pass-cli absent : connexion demandée" {
+  add_profile proton
+  sans_cli pass-cli
+  questions
+  [ "$(jq -r .id <<<"$output")" = connexion ]
+  [ "$(jq -r .commande <<<"$output")" = "$REPO/bin/cockpit connexion" ]
+}
+
+@test "Mac neuf sans op : connexion demandée après le droit d'écriture, pas fini" {
+  sans_cli op
+  questions --profil nouveau --nom A --depot-github non --fournisseur 1password
+  [ "$(jq -r .id <<<"$output")" = op_ecriture ]
+  questions --profil nouveau --nom A --depot-github non --fournisseur 1password --op-ecriture oui
+  [ "$(jq -r .id <<<"$output")" = connexion ]
+  [ "$(jq -r .commande <<<"$output")" = "$REPO/bin/cockpit connexion --fournisseur 1password" ]
+}
+
+@test "question connexion : navigateur pour Proton Pass, app pour 1Password (pas de lien)" {
+  questions --profil nouveau --nom A --depot-github non --fournisseur proton
+  [[ "$(jq -r .question <<<"$output")" == *"navigateur"* ]]
+  fake_op
+  questions --profil nouveau --nom A --depot-github non --fournisseur 1password --op-ecriture oui
+  [ "$(jq -r .id <<<"$output")" = connexion ]
+  [[ "$(jq -r .question <<<"$output")" == *"app 1Password"* ]]
+  [[ "$(jq -r .question <<<"$output")" != *"navigateur"* ]]
 }
 
 @test "cockpit connexion 1Password : la session imprimée par op signin n'est jamais affichée" {
