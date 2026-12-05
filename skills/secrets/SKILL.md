@@ -36,7 +36,7 @@ WS="$HOME/Cockpit/skills/secrets/scripts/with-secrets"
 - La raison (`--reason`, sinon « service : commande ») est transmise au journal d'audit si le fournisseur en a un. Donner une raison parlante pour les opérations sensibles.
 - Les jetons machine de tous les fournisseurs (et les sessions personnelles 1Password) sont retirés de l'environnement de la commande lancée. La session se renouvelle seule.
 - Proton : la commande hérite de la session de l'agent (`PROTON_PASS_SESSION_DIR`). Comme elle pourrait aussi lire le trousseau de l'utilisateur, ne lancer par `with-secrets` que des commandes de confiance.
-- **Codex : lancer `with-secrets`, `cockpit doctor|setup|renew` et tout CLI du fournisseur hors bac à sable** (demander un accès complet pour la commande). Dans le bac à sable, le gestionnaire est inaccessible et la session risque d'être détruite : les scripts de Cockpit refusent alors avec le code 6.
+- **Codex : lancer `with-secrets`, `cockpit doctor|setup|connexion|secret|renew` et tout CLI du fournisseur hors bac à sable** (demander un accès complet pour la commande). Dans le bac à sable, le gestionnaire est inaccessible et la session risque d'être détruite : les scripts de Cockpit refusent alors avec le code 6.
 
 ## Codes de sortie et réactions
 
@@ -54,12 +54,18 @@ WS="$HOME/Cockpit/skills/secrets/scripts/with-secrets"
 
 **Toujours par le champ de saisie sécurisée**, sans envoyer l'utilisateur dans une autre application. Ouvrir le champ directement, sans le proposer d'abord.
 
-1. Ouvrir la saisie sécurisée de l'interface, une carte par secret. Dans T3 Code : `request_secret` avec `delivery: "file"`, `url` = page du service où se crée le token, `reason` = droits à cocher et « sera enregistré dans le coffre Cockpit ».
-2. Ranger aussitôt (le fichier reçu est effacé par la commande, sa valeur n'apparaît nulle part) :
-   ```bash
-   "$HOME/Cockpit/bin/cockpit" secret <service>-<compte> --file <fichier> [--field <champ>] [--replace]
-   ```
-   `--replace` renouvelle un élément existant. Un élément = un secret : `--replace` refuse un élément à plusieurs champs, à modifier dans l'app du fournisseur. Code 1 : l'ancien élément n'a pas pu être retiré, le signaler à l'utilisateur.
+1. Ouvrir la saisie sécurisée, une par secret :
+   - **T3 Code** : `request_secret` avec `delivery: "file"`, `url` = page du service où se crée le token, `reason` = droits à cocher et « sera enregistré dans le coffre Cockpit ». Puis ranger aussitôt le fichier reçu (il est effacé par la commande, sa valeur n'apparaît nulle part) :
+     ```bash
+     "$HOME/Cockpit/bin/cockpit" secret <service>-<compte> --file <fichier> [--field <champ>] [--replace]
+     ```
+   - **Ailleurs (Claude Code, Codex)** : `--dialogue` ouvre une fenêtre macOS à champ masqué dans la session de l'utilisateur, avec un bouton « Ouvrir la page » vers `--lien`. La valeur va directement au gestionnaire, sans passer par un argument, une sortie ni la conversation :
+     ```bash
+     "$HOME/Cockpit/bin/cockpit" secret <service>-<compte> --dialogue --titre "Jeton <service> (droits : …)" --lien https://<page du jeton> [--field <champ>] [--replace]
+     ```
+     La commande attend la saisie : la lancer en arrière-plan ou avec un long délai, et dire à l'utilisateur qu'une fenêtre vient de s'ouvrir. Code 1 : saisie annulée ou fenêtre impossible, rien n'est écrit. Pour une valeur qu'une autre commande attend dans un fichier (par exemple le jeton Bitwarden de `setup`) : `cockpit secret --dialogue --vers-fichier <fichier>` (fichier qui n'existe pas encore, créé en mode 600).
+   - Codex : lancer `cockpit secret` hors du bac à sable.
+2. `--replace` renouvelle un élément existant. Un élément = un secret : `--replace` refuse un élément à plusieurs champs, à modifier dans l'app du fournisseur. Code 1 : l'ancien élément n'a pas pu être retiré, le signaler à l'utilisateur.
 3. Ajouter la référence `cockpit://<élément>/<champ>` dans `~/Cockpit/profile/secrets/<service>.env`, puis vérifier l'accès avec le `test.sh` du service.
 
 Exemple de `profile/secrets/<service>.env` (une ligne par secret, aucune valeur en clair, les commentaires `#` et lignes vides sont admis) :
@@ -71,7 +77,7 @@ SERVICE_TOKEN=cockpit://service-compte/token
 
 Ne pas lire le fichier reçu, ne pas l'utiliser autrement.
 
-**Sans saisie sécurisée** (interface qui n'en a pas) ou si l'écriture est refusée (identité en lecture seule, Bitwarden sans écriture par le CLI) : l'utilisateur saisit lui-même dans l'app du fournisseur, coffre ou projet Cockpit, titre `<service>-<compte>` (unique), champ **caché** `token`.
+**En dernier recours**, seulement si ni la saisie sécurisée ni `--dialogue` ne sont possibles (session SSH ou sans écran, fenêtre impossible) ou si l'écriture est refusée (identité en lecture seule, Bitwarden sans écriture par le CLI) : l'utilisateur saisit lui-même dans l'app du fournisseur, coffre ou projet Cockpit, titre `<service>-<compte>` (unique), champ **caché** `token`.
 
 Rendre l'identité d'un autre Mac éditrice élargit ses droits : à faire seulement avec l'accord de l'utilisateur, depuis sa session personnelle chez le fournisseur.
 

@@ -237,3 +237,29 @@ MOTIFS
   ! skill_name_ok "a/b" || false
   ! skill_name_ok "" || false
 }
+
+@test "installation.md : parcours mené par l'agent, sans terminal" {
+  local f="$REPO/docs/installation.md" p
+  for p in 'setup --questions' '--sans-setup' 'AskUserQuestion' '--dialogue' 'request_secret' \
+    'multiSelect' '(Recommandé)' 'onboard.md' 'cockpit connexion' 'run_in_background' \
+    'gh auth login --web --git-protocol https --hostname github.com' '## Sans agent'; do
+    grep -qF -- "$p" "$f" || { echo "absent : $p"; return 1; }
+  done
+  ! grep -qF 'La personne les lance dans son propre terminal' "$f" || false
+}
+
+@test "skills : setup piloté par l'agent, saisie par --dialogue, intégrations à cases" {
+  grep -qF 'setup --questions' "$REPO/skills/cockpit/SKILL.md"
+  grep -qF 'onboard.md' "$REPO/skills/cockpit/SKILL.md"
+  grep -qF -- '--dialogue' "$REPO/skills/secrets/SKILL.md"
+  grep -qF 'multiSelect' "$REPO/skills/cockpit/onboard.md"
+  grep -qF -- '--dialogue' "$REPO/skills/cockpit/onboard.md"
+  ! grep -qF "L'utilisateur lance \`\"\$C\" setup\` dans son terminal" "$REPO/skills/cockpit/SKILL.md" || false
+}
+
+@test "TESTEURS.md : parcours par l'agent dans chaque interface et fenêtre --dialogue" {
+  local f="$REPO/TESTEURS.md" p
+  for p in 'Claude Code' 'Codex' 'T3 Code' '--dialogue' 'Terminal'; do
+    grep -qF -- "$p" "$f" || { echo "absent : $p"; return 1; }
+  done
+}

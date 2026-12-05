@@ -1,43 +1,189 @@
 # Installer Cockpit
 
-Ce guide se suit tel quel, par une personne ou par son agent (Claude Code, Codex). Chaque étape donne la commande exacte, le résultat attendu et quoi faire si ça échoue.
+Le plus simple : colle ce message à ton agent (Claude Code, Codex ou T3 Code), puis laisse-le faire.
+
+```text
+Installe Cockpit en suivant https://github.com/noquioz/cockpit/blob/main/docs/installation.md
+```
+
+L'agent mène toute l'installation dans la conversation. Il te pose ses questions avec des choix à cliquer ou un champ à remplir, et tu valides deux ou trois connexions dans ton navigateur. Tu n'as rien à taper dans le Terminal. Sans agent, suis la section [Sans agent](#sans-agent).
 
 Dans ce guide, `cockpit` désigne `~/Cockpit/bin/cockpit`. Les commandes l'écrivent en entier, puisque Cockpit ne s'ajoute pas au `PATH`.
 
 ## Pour l'agent qui suit ce guide
 
-- Les blocs **À toi de jouer** sont pour la personne : connexion dans le navigateur, réponses aux questions de `cockpit setup`, saisie d'un jeton. Explique-lui quoi faire, puis attends qu'elle te dise que c'est fait.
-- `cockpit setup`, `cockpit renew` et `gh auth login` posent des questions et lisent les réponses au clavier. La personne les lance dans son propre terminal (app Terminal), pas toi.
-- Un jeton ou un mot de passe ne passe jamais par la conversation. Ouvre le champ de saisie sécurisée de ton interface s'il en existe un (procédure du skill `secrets`), sinon la personne le saisit dans son terminal ou dans l'app de son gestionnaire de secrets.
-- Avant toute écriture (profil, configuration d'un outil, coffre, dépôt distant), montre l'effet avant → après et attends une confirmation explicite.
-- Sous Codex, lance `cockpit` et `with-secrets` hors du bac à sable (accès complet). Dans le bac à sable, ils s'arrêtent avec le code 6.
+Tu fais tout toi-même, dans cette conversation, étape après étape (1 à 8). La personne ne fait que répondre à tes questions et valider des connexions dans son navigateur. Ces règles passent avant tout le reste.
 
-## 1. Vérifier les prérequis
+**Jamais de Terminal.** Ne demande jamais à la personne d'ouvrir le Terminal ni de taper une commande. Seule exception : l'installation de Homebrew hors de T3 Code (étape 1). Ne lui demande pas non plus de taper `/cockpit onboard` : tu enchaînes toi-même (étape 7).
 
-Il faut macOS, Homebrew, une identité git, et Claude Code ou Codex. `git`, `gh` et `jq` sont installés par Cockpit s'ils manquent.
+**Poser une question.** Chaque question passe par l'outil de questions de ton interface, jamais par un long message à lire.
+
+- Claude Code et T3 Code : `AskUserQuestion`. De 2 à 4 options par question, la recommandée en premier avec « (Recommandé) » à la fin de son libellé, la description de chaque option en une phrase. Au plus 4 questions par appel, et seulement des questions qui ne dépendent pas l'une de l'autre.
+- Codex : son outil de question s'il en a un (par exemple `request_user_input`). Sinon, une seule question par message, options numérotées, la recommandée en premier, et la personne répond par le numéro.
+- Question à champ texte : propose la valeur par défaut comme option (« Garder `cockpit-profil` (Recommandé) »). Une autre réponse passe par « Autre », que `AskUserQuestion` ajoute de lui-même. Sans valeur par défaut, propose les valeurs probables que tu as trouvées (étape 5 dit où les chercher).
+
+**Jeton ou mot de passe.** Jamais dans la conversation, jamais affiché, jamais en argument d'une commande.
+
+- T3 Code : `request_secret` avec `delivery: "file"` et `url` = page où se crée le jeton. Tu reçois un fichier, que tu passes à la commande.
+- Claude Code et Codex : `cockpit secret … --dialogue` ouvre une fenêtre macOS à champ masqué, avec un bouton qui ouvre la page du jeton (`--lien`). Elle attend la saisie : lance-la en arrière-plan ou avec un long délai.
+
+**Connexion dans le navigateur** (GitHub, Proton Pass, 1Password). La commande affiche un lien (et un code pour GitHub), puis attend la validation. Lance-la en arrière-plan (Claude Code et T3 Code : outil Bash avec `run_in_background`, puis lis son fichier de sortie. Codex : son mécanisme de commande longue). Montre le lien et le code à la personne, ouvre la page avec `open <lien>`, puis attends la fin de la commande.
+
+**Confirmation.** La demande d'installation vaut accord pour les étapes de ce guide. Seule action externe, la création du dépôt GitHub privé : son effet avant → après est écrit dans la question `depot_github`, et la réponse vaut confirmation. Toute autre écriture hors de ce guide se montre avant → après et attend un oui.
+
+**Codex.** Lance `cockpit` (`setup`, `setup --questions`, `connexion`, `secret`, `doctor`), `with-secrets` et les CLI des gestionnaires hors du bac à sable : demande l'accès complet pour la commande. Dans le bac à sable, ils s'arrêtent avec le code 6.
+
+**Ton.** Commence par un message court : ce qui va se passer (quelques questions, une ou deux validations dans le navigateur, environ 10 minutes) et que tout se défait avec `bash ~/.cockpit-backup/dernier/restaurer.sh`. Ensuite, ne recopie pas les sorties des commandes : résume chaque étape en une phrase. Si une étape échoue, suis son paragraphe « Si ça échoue ». Si rien n'y correspond, montre le message d'erreur, puis [le dépannage](depannage.md).
+
+**PATH.** Ton shell ne garde rien d'une commande à l'autre. Commence chaque commande par `export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"` pour trouver Homebrew et ce qu'il installe.
+
+## 1. Vérifier le Mac et Homebrew
 
 ```bash
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 sw_vers -productVersion
 brew --version
-git config --global user.name
-git config --global user.email
-claude --version || codex --version
 ```
 
-**Résultat attendu** : une version de macOS, une version de Homebrew, ton nom, ton adresse, puis la version d'au moins un des deux agents.
+**Résultat attendu** : une version de macOS, puis une version de Homebrew. Passe à l'étape 2.
 
 **Si ça échoue** :
 
-- `brew: command not found` : installe Homebrew depuis [brew.sh](https://brew.sh) avec la commande officielle, puis ouvre un nouveau terminal.
+- `sw_vers: command not found` : ce n'est pas un Mac. Cockpit ne s'installe que sur macOS, arrête-toi et dis-le.
+- `brew: command not found` : Homebrew manque. Il demande le mot de passe administrateur du Mac. Vérifie d'abord que la personne est administratrice : `id -Gn | grep -qw admin`. Sinon, arrête-toi : il faut qu'un administrateur installe Homebrew.
+  - **T3 Code** : ouvre `request_secret` (`delivery: "file"`, libellé « Mot de passe de ta session macOS », raison « pour installer Homebrew, utilisé une seule fois et jamais gardé »). Tu reçois un fichier, par exemple `<fichier>`. Lance alors, en arrière-plan (l'installation dure quelques minutes) :
+    ```bash
+    d="$(mktemp -d)"
+    printf '#!/bin/sh\ncat "%s"\n' "<fichier>" > "$d/askpass" && chmod 700 "$d/askpass"
+    NONINTERACTIVE=1 SUDO_ASKPASS="$d/askpass" /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    rm -rf "$d" "<fichier>"
+    ```
+    Le mot de passe ne passe que par le fichier, lu par `sudo`. Efface le fichier et le script même si l'installation échoue.
+  - **Claude Code et Codex** : c'est le seul moment où la personne ouvre le Terminal. Explique-le en une phrase, donne-lui la commande ci-dessous, puis pose une question « Homebrew est installé ? » avec les options « C'est fait (Recommandé) » et « Ça ne marche pas ».
+
+    > **À toi de jouer** : ouvre l'app Terminal, colle cette commande, appuie sur Entrée, puis tape le mot de passe de ta session quand il est demandé (rien ne s'affiche pendant la saisie, c'est normal). Reviens ici quand c'est fini.
+    >
+    > ```bash
+    > /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    > ```
+  Puis relance `brew --version` (avec le `PATH` ci-dessus) avant de continuer.
+
+## 2. Installer git, gh et jq
+
+```bash
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+for o in git gh jq; do command -v "$o" >/dev/null || brew install "$o"; done
+gh --version && jq --version
+```
+
+**Résultat attendu** : une version de `gh`, puis une de `jq`. Ce qui était déjà là n'est pas réinstallé.
+
+**Si ça échoue** : `brew install` affiche la cause, le plus souvent le réseau. Relance la commande une fois. Si l'erreur demande `brew update` ou les outils de ligne de commande Xcode, lance `brew update` ou `xcode-select --install`, puis relance.
+
+## 3. Connecter GitHub
+
+```bash
+gh auth status
+```
+
+**Résultat attendu** : `Logged in to github.com account <compte>`. Passe alors à `gh auth setup-git` ci-dessous.
+
+Sinon, lance en arrière-plan :
+
+```bash
+gh auth login --web --git-protocol https --hostname github.com
+```
+
+Elle affiche un code à usage unique (déjà copié dans le presse-papiers) et `https://github.com/login/device`, puis attend. Lance `open https://github.com/login/device` et écris à la personne : « Une page GitHub vient de s'ouvrir. Colle le code `<code>` (il est déjà dans ton presse-papiers), puis autorise GitHub CLI. » Attends la fin de la commande, puis vérifie `gh auth status`.
+
+Enfin, pour que git utilise cette connexion (sauvegarde du profil) :
+
+```bash
+gh auth setup-git
+```
+
+**Si ça échoue** :
+
+- Pas de compte GitHub : il en faut un. Donne le lien `https://github.com/signup`, attends que la personne te dise que c'est fait, puis relance la connexion.
+- Code expiré ou commande terminée sans connexion : relance `gh auth login --web …` et donne le nouveau code.
+
+## 4. Cloner Cockpit
+
+```bash
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/noquioz/cockpit/main/install.sh)" -- --sans-setup
+```
+
+Le script ([install.sh](../install.sh), court) vérifie macOS et Homebrew, installe ce qui manque parmi `git`, `gh` et `jq`, clone le moteur dans `~/Cockpit`, puis s'arrête sans rien demander.
+
+**Résultat attendu** : la dernière ligne est `Cockpit est cloné. Étape suivante : ~/Cockpit/bin/cockpit setup --questions`.
+
+**Si ça échoue** :
+
+- `<chemin>/Cockpit existe et n'est pas un Cockpit` : un dossier `~/Cockpit` existe déjà. Demande : « Renommer ton dossier ~/Cockpit en ~/Cockpit.ancien pour installer Cockpit ? » avec « Oui, le renommer (Recommandé) » et « Non, arrêter ». Sur oui, `mv ~/Cockpit ~/Cockpit.ancien`, puis relance.
+- `GitHub n'est pas connecté` : reviens à l'étape 3.
+- `Homebrew est absent` : reviens à l'étape 1.
+
+## 5. Répondre aux questions de setup
+
+Cockpit te donne ses questions une par une, en JSON. Tu les poses, tu ajoutes chaque réponse aux suivantes, puis tu lances l'installation avec toutes les réponses.
+
+```bash
+C="$HOME/Cockpit/bin/cockpit"
+"$C" setup --questions                                   # première question
+"$C" setup --questions --profil nouveau --nom "Prénom Nom"   # avec les réponses déjà données
+```
+
+`setup --questions` ne modifie rien. Il répond par la prochaine question, ou par `{"fini":true}` :
+
+```json
+{"id":"fournisseur","type":"choix","question":"Quel gestionnaire de secrets garde les accès de Cockpit ?",
+ "options":[{"valeur":"proton","libelle":"Proton Pass","description":"…","recommande":true}, …],
+ "defaut":"proton","option":"--fournisseur"}
+```
+
+La réponse s'ajoute sous la forme `<option> <valeur>`, par exemple `--fournisseur proton`. Garde les valeurs telles quelles, entre guillemets (espaces, accents).
+
+Selon le `type` :
+
+- `choix` : une question avec les `options` (`libelle`, `description`). Celle qui a `recommande: true` vient en premier avec « (Recommandé) ». La réponse est sa `valeur`.
+- `texte` : `defaut` devient l'option recommandée, le reste passe par « Autre ».
+- `secret` (`bws_jeton`) : T3 Code, `request_secret` avec `delivery: "file"` et `url` = `https://vault.bitwarden.com`. Ailleurs, la fenêtre de `--dialogue` écrit la valeur dans un fichier neuf (il ne doit pas exister, la commande le crée en mode 600). Lance-la en arrière-plan, elle attend la saisie :
   ```bash
-  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+  d="$(mktemp -d)" && echo "$d/jeton"
+  "$C" secret --dialogue --vers-fichier "<dossier affiché>/jeton" --titre "Jeton d'accès Bitwarden de ce Mac" --lien https://vault.bitwarden.com
   ```
-- Nom ou adresse vide : `git config --global user.name "<ton-nom>"` et `git config --global user.email "<ton-adresse>"`. Sans cette identité, `cockpit setup` refuse de créer le profil.
-- Aucun agent : installe Claude Code ou Codex selon leur documentation. Cockpit sert les deux.
+  La réponse est `--bws-jeton-fichier <fichier>`, que `setup` lit puis efface.
+- `connexion` : lance `commande` en arrière-plan (règle des connexions), montre le lien, ouvre-le, attends la fin, puis rappelle `setup --questions`. Pas de réponse à ajouter (`option` vaut `null`).
 
-## 2. Choisir ton gestionnaire de secrets
+Ce que demande chaque question :
 
-Cockpit ne garde aucune valeur de secret. Il range des références `cockpit://<élément>/<champ>` dans ton profil et lit les valeurs chez ton gestionnaire au moment de lancer une commande.
+| `id` | Réponse | Comment la poser |
+|---|---|---|
+| `profil` | `--profil nouveau` ou `cloner` | « Créer un profil » pour un premier Mac, « Cloner un profil existant » si Cockpit tourne déjà sur un autre Mac. |
+| `url_profil` | `--url-profil <url>` | Propose les dépôts probables (commande ci-dessous, au plus 3), le reste par « Autre ». |
+| `git_nom` | `--git-nom <nom>` | `defaut` en option recommandée. |
+| `git_email` | `--git-email <adresse>` | Propose l'adresse publique du compte GitHub si elle existe, puis son adresse privée (commande ci-dessous). |
+| `nom` | `--nom <nom>` | `defaut` en option recommandée. |
+| `depot_github` | `--depot-github oui` ou `non` | Garde la question telle quelle : elle dit ce qui sera créé sur GitHub (avant → après). La réponse vaut confirmation. |
+| `nom_depot` | `--nom-depot <nom>` | « Garder `cockpit-profil` (Recommandé) », le reste par « Autre ». |
+| `fournisseur` | `--fournisseur proton`, `1password`, `bitwarden` ou `trousseau` | Les quatre options, la recommandée d'abord (elle dépend des apps du Mac). Le tableau ci-dessous aide à répondre à « lequel choisir ? ». |
+| `op_ecriture` | `--op-ecriture oui` ou `non` | Oui laisse Cockpit ranger les jetons de l'onboarding dans 1Password. |
+| `bws_jeton` | `--bws-jeton-fichier <fichier>` | Type `secret`. Dis où créer le jeton : app web Bitwarden, Secrets Manager, Machine accounts, un machine account nommé comme dans la question, accès au projet de Cockpit, Access tokens. |
+| `bws_projet` | `--bws-projet <identifiant>` | Les projets en options. S'il y en a plus de 4, propose les 3 premiers et laisse « Autre » pour un nom de la liste, que tu traduis en identifiant. |
+| `connexion` | aucune | `commande` est `cockpit connexion` (Proton Pass, 1Password), suivie de `--fournisseur <valeur>` tant que le profil n'a pas encore de fournisseur. Proton Pass affiche un lien à ouvrir. 1Password demande une validation dans son app (Touch ID ou mot de passe), parfois encore pendant `setup` : préviens la personne. Si `op` ne trouve pas l'app, elle active 1Password, Réglages, Développeur, Intégrer avec 1Password CLI. |
+
+Profil cloné : `setup` ne demande pas l'identité git, que le profil réclamera à son premier commit. Si `git config --global user.email` est vide, pose toi-même les questions « Ton nom pour les commits git de ce Mac » et « Ton adresse e-mail pour les commits git » (mêmes propositions que `git_nom` et `git_email`), puis lance `git config --global user.name "<nom>"` et `git config --global user.email "<adresse>"`.
+
+Pour trouver les valeurs à proposer à `url_profil` (dépôts de profil probables) et à `git_email` (adresse publique, puis adresse privée de GitHub) :
+
+```bash
+gh repo list --limit 100 --json name,url --jq '.[] | select(.name | test("cockpit")) | .url'
+gh api user --jq '.email // empty'
+gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"'
+```
+
+Les gestionnaires, pour répondre aux questions de la personne :
 
 | Gestionnaire | Plusieurs Macs | Sortie masquée | Journal d'audit | Écriture par Cockpit | Pour qui |
 |---|---|---|---|---|---|
@@ -46,126 +192,70 @@ Cockpit ne garde aucune valeur de secret. Il range des références `cockpit://<
 | Bitwarden Secrets Manager | oui | non | oui | non, les secrets se créent dans l'app web | Si tu utilises déjà Bitwarden |
 | Trousseau macOS | non, un seul Mac | non | non | oui | **Pour un essai rapide**, rien à créer ailleurs |
 
-Pour voir ce qui est déjà installé sur ce Mac :
+Proton Pass, 1Password et Bitwarden demandent un compte et l'app installée. Le trousseau ne demande rien, mais ses valeurs restent sur ce Mac.
+
+**Regrouper les questions** (Claude Code et T3 Code) : pour en poser plusieurs d'un coup, rappelle `setup --questions` en ajoutant une réponse provisoire (la recommandée ou `defaut`) pour voir la suivante. Pose ensemble celles qui ne dépendent pas l'une de l'autre, par exemple `nom`, `depot_github` et `fournisseur`. Jamais `url_profil` avec `profil`, ni `nom_depot` avec `depot_github`. Remplace ensuite chaque réponse provisoire par la vraie avant de continuer.
+
+Quand `setup --questions` répond `{"fini":true}`, lance l'installation avec toutes les réponses, en arrière-plan ou avec un long délai (elle installe des outils) :
 
 ```bash
-ls /Applications | grep -E '1Password|Proton Pass|Bitwarden'
+"$C" setup --profil nouveau --nom "Prénom Nom" --depot-github oui --nom-depot cockpit-profil --fournisseur proton
 ```
 
-**Résultat attendu** : la liste des apps présentes, ou rien. `cockpit setup` recommandera lui-même un gestionnaire d'après ces apps.
+`setup` ne lit jamais le clavier. Il prend d'abord un instantané de ce qu'il va modifier, crée ou clone le profil, crée l'identité de ce Mac chez le gestionnaire (limitée au seul coffre `Cockpit`), relie skills et instructions, puis lance `cockpit doctor`.
 
-> **À toi de jouer** : choisis ton gestionnaire. Avec Proton Pass, 1Password ou Bitwarden, il te faut un compte et l'app installée. Le trousseau ne demande rien, mais ses valeurs restent sur ce Mac.
-
-**Si ça échoue** : rien à corriger, la commande ne fait que lire. Une liste vide veut seulement dire qu'aucune de ces apps n'est installée.
-
-## 3. Te connecter à GitHub
-
-Le moteur se clone depuis GitHub et ton profil peut y être sauvegardé dans un dépôt privé.
-
-```bash
-gh auth status
-```
-
-**Résultat attendu** : `Logged in to github.com account <ton-compte>`.
-
-> **À toi de jouer** : si `gh auth status` dit que tu n'es pas connecté, lance dans ton terminal :
->
-> ```bash
-> gh auth login
-> ```
->
-> Réponds aux questions (GitHub.com, HTTPS, connexion git par tes identifiants GitHub) et valide le code dans le navigateur. Puis relance `gh auth status`.
-
-**Si ça échoue** : `gh: command not found` veut dire que `gh` n'est pas encore installé. Lance `brew install gh`, puis relance `gh auth status`.
-
-## 4. Installer Cockpit
-
-Lis d'abord le script, il est court : [install.sh](../install.sh). Il vérifie macOS et Homebrew, installe `git`, `gh` et `jq` s'ils manquent, te connecte à GitHub si besoin, clone le moteur dans `~/Cockpit`, puis lance `cockpit setup`.
-
-> **À toi de jouer** : lance cette commande dans ton terminal, pas dans l'agent. Elle pose des questions.
-
-```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/noquioz/cockpit/main/install.sh)"
-```
-
-`cockpit setup` prend d'abord un instantané de ce qu'il va modifier, puis te demande :
-
-1. **Profil** : `2` pour créer un profil (premier Mac), `1` pour cloner un profil existant (voir l'étape 8).
-2. **Ton nom**, propriétaire du profil.
-3. **Dépôt GitHub privé** pour sauvegarder le profil : réponds `o` pour que Cockpit le crée (`cockpit-profil` par défaut). C'est une action externe, elle n'a lieu que sur ton oui.
-4. **Gestionnaire de secrets** : le numéro de celui choisi à l'étape 2. Le menu a un ordre fixe : `1` 1Password, `2` Proton Pass, `3` Bitwarden, `4` Trousseau macOS. Une réponse vide prend le fournisseur « recommandé » affiché entre crochets (`Choix [2] :`), qui dépend des apps installées sur ton Mac. Pour le Trousseau macOS, réponds donc `4`.
-
-Pour scripter l'installation, une ligne par réponse (profil, nom, dépôt GitHub, fournisseur). Avant tout clone, passe-les au script téléchargé :
-
-```bash
-printf '%s\n' 2 Essai N 4 | bash -c "$(curl -fsSL https://raw.githubusercontent.com/noquioz/cockpit/main/install.sh)"
-```
-
-(`printf … | bash install.sh` ne convient que si tu as déjà le dépôt cloné et que tu lances le script depuis son dossier.)
-
-Si les réponses s'épuisent, seul le fournisseur a une valeur par défaut (le « recommandé »). Le choix du profil s'arrête sur « Choix invalide » et ton nom sur « Nom vide », sans rien créer. Une réponse vide au dépôt GitHub vaut non : aucun dépôt n'est créé.
-
-Puis vient l'identité de ce Mac chez ton gestionnaire, limitée au seul coffre `Cockpit` :
-
-> **À toi de jouer**, selon ton gestionnaire :
-> - **Proton Pass** : ouvre le lien affiché et valide la connexion dans le navigateur. Cockpit crée le coffre `Cockpit` s'il manque, puis l'agent `cockpit-<nom-du-mac>`, valable 1 an.
-> - **1Password** : dans l'app, active Réglages, Développeur, Intégrer avec 1Password CLI (ou lance `op signin`). Réponds ensuite à la question du droit `write_items` : `o` permet à Cockpit de ranger tes secrets, sinon tu les créeras dans l'app.
-> - **Bitwarden** : dans l'app web, Secrets Manager, crée un machine account `cockpit-<nom-du-mac>`, donne-lui accès au projet de Cockpit, crée-lui un jeton d'accès et colle-le quand le terminal le demande. La saisie reste invisible.
-> - **Trousseau macOS** : rien à faire.
-
-**Résultat attendu** : une suite de lignes ✅, la sortie de `cockpit doctor`, puis la dernière ligne :
-
-```text
-Ouvre ton agent et tape /cockpit onboard : Cockpit y détecte tes outils et te recommande des intégrations.
-```
-
-Des avertissements ⚠️ sont normaux à ce stade, par exemple « aucune synchronisation enregistrée pour l'instant » « Instructions précédentes non reprises », « Pas de motif personnel dans profile/neutralite.txt, neutralité du moteur non vérifiée » (`neutralite.txt` liste les motifs personnels qui ne doivent jamais partir dans le moteur : il ne compte que si tu publies des changements du moteur) ou, après un `restore`, « Mises à jour suspendues depuis un retour arrière » (voir l'étape 10). Si tu avais déjà un `~/.claude/CLAUDE.md` ou un `~/.codex/AGENTS.md`, il est sauvegardé dans `~/.cockpit-backup/` et l'onboarding le reprendra.
+**Résultat attendu** : une suite de lignes ✅, la sortie de `cockpit doctor` et le code 0. Ne répète pas la dernière ligne, « Ouvre ton agent et tape /cockpit onboard » : tu enchaînes toi-même à l'étape 7. Si la personne avait déjà un `~/.claude/CLAUDE.md` ou un `~/.codex/AGENTS.md`, il est sauvegardé dans `~/.cockpit-backup/` et l'onboarding le reprendra.
 
 **Si ça échoue** :
 
-- `Homebrew est absent` : reviens à l'étape 1.
-- `GitHub n'est pas connecté et ce shell n'a pas de terminal` : lance `gh auth login` dans un terminal, puis relance la commande.
-- `<chemin>/Cockpit existe et n'est pas un Cockpit. Rien n'a été modifié : déplace ce dossier puis relance.` (`<chemin>` est ton dossier personnel) : déplace ce dossier, puis relance.
-- `Identité git absente` : reviens à l'étape 1, puis relance `~/Cockpit/bin/cockpit setup`.
-- Sans curl, installation à la main : `gh repo clone noquioz/cockpit ~/Cockpit`, puis `~/Cockpit/bin/cockpit setup`.
-- Une relance de `~/Cockpit/bin/cockpit setup` reprend là où l'installation s'est arrêtée.
-- Pour tout annuler, la commande affichée par `install.sh` remet la machine comme avant : `bash ~/.cockpit-backup/dernier/restaurer.sh`. Si ce fichier n'existe pas, rien n'avait encore été modifié.
-- Le reste est décrit dans [le dépannage](depannage.md).
+- Code 2 et `Réponse manquante : --<option>.` : rappelle `setup --questions` avec les mêmes réponses, pose la question qui sort, puis relance `setup`. Ça arrive après un clone (le contenu du profil n'est connu qu'une fois cloné) et dans le bac à sable de Codex, où `--questions` ne peut rien vérifier chez le gestionnaire.
+- Code 2 et `Connexion requise : lance cockpit connexion.` : rappelle `setup --questions`, qui donne la question `connexion`. Dans le bac à sable de Codex, lance directement `"$C" connexion --fournisseur <valeur>` hors du bac à sable, puis relance `setup`.
+- Après chaque `setup`, retire `--bws-jeton-fichier` de tes réponses : le fichier est lu puis effacé, et le jeton est déjà rangé.
+- Code 6 : tu es dans le bac à sable de Codex. Relance la même commande avec un accès complet.
+- Code 1 avec `Profil sans dépôt distant` dans `doctor` : la personne a répondu non au dépôt GitHub. Ce n'est pas bloquant, l'étape 9 explique comment le créer plus tard.
+- `Clonage du profil impossible` : l'URL est fausse ou le compte GitHub n'y a pas accès. Repose la question `url_profil`.
+- `Le dépôt cloné n'a pas de cockpit.json` : l'URL désigne un autre dépôt. Il a été retiré, repose la question `url_profil`.
+- `Fenêtre de saisie impossible` ou `Saisie annulée` (`--dialogue`) : demande si la personne veut réessayer. En session SSH, sans écran, elle crée l'élément elle-même dans l'app de son gestionnaire.
+- Une relance de `setup` avec les mêmes réponses reprend là où il s'est arrêté. Pour tout annuler : `bash ~/.cockpit-backup/dernier/restaurer.sh`.
 
-## 5. Vérifier l'installation
+## 6. Vérifier l'installation
 
 ```bash
 ~/Cockpit/bin/cockpit doctor
 ```
 
-**Résultat attendu** : aucune ligne ❌ et un code de sortie 0. Les lignes ⚠️ sont des conseils.
+**Résultat attendu** : aucune ligne ❌ et un code de sortie 0. Les lignes ⚠️ sont des conseils, par exemple « aucune synchronisation enregistrée pour l'instant » ou « Instructions précédentes non reprises » (l'onboarding s'en charge). Résume l'état à la personne en une phrase : Cockpit est installé, avec quel gestionnaire, profil sauvegardé ou non.
 
-**Si ça échoue** : chaque ligne ❌ dit quoi lancer. Le détail de chacune est dans [le dépannage](depannage.md). La plus fréquente au départ est « Profil sans dépôt distant » : voir l'étape 7.
+**Si ça échoue** : chaque ligne ❌ dit quoi lancer. Le détail de chacune est dans [le dépannage](depannage.md). La plus fréquente au départ est « Profil sans dépôt distant » : voir l'étape 9.
 
-## 6. Configurer tes intégrations (onboarding)
+## 7. Configurer les intégrations (onboarding)
 
-Ouvre Claude Code ou Codex, puis tape :
+Enchaîne aussitôt, dans la même conversation. Ne demande pas à la personne de taper `/cockpit onboard` : le skill qui vient d'être lié n'est peut-être pas encore chargé dans ta session, et Codex ne voit les nouveaux skills qu'après un redémarrage. Lis plutôt le fichier et suis-le :
 
-```text
-/cockpit onboard
+```bash
+cat ~/Cockpit/skills/cockpit/onboard.md
 ```
 
-Si ton agent ne connaît pas cette syntaxe, écris-lui « Suis l'onboarding du skill cockpit ».
+Il applique les mêmes règles que ce guide :
 
-Ce que fait l'agent :
-
-1. Il reprend tes anciennes instructions globales, s'il y en a. Il propose de répartir chaque règle entre ce qui vaut pour tous tes Macs, ce qui ne vaut que pour celui-ci, un service ou un projet, et signale les secrets qui y traînent.
-2. Il lance `~/Cockpit/bin/cockpit discover` (lecture seule) pour voir tes apps, CLI et MCP, puis te recommande des skills du catalogue.
-3. Il branche ceux que tu acceptes, range leurs jetons avec `~/Cockpit/bin/cockpit secret` et prouve chaque branchement par le `test.sh` du skill.
+1. Il reprend les anciennes instructions globales, s'il y en a, et propose de répartir chaque règle entre ce qui vaut pour tous les Macs, pour celui-ci seulement, pour un service ou pour un projet.
+2. Il lance `~/Cockpit/bin/cockpit discover` (lecture seule) pour voir les apps, CLI et MCP, puis propose les intégrations recommandées en une question à cases à cocher (`multiSelect: true`, au plus 4 par question).
+3. Pour chaque jeton, il ouvre la saisie sécurisée (`request_secret` dans T3 Code, `cockpit secret <élément> --dialogue --lien <page du jeton>` ailleurs), puis prouve chaque branchement par le `test.sh` du skill.
 4. Il prend un instantané avant chaque écriture (`~/Cockpit/bin/cockpit backup --motif onboard`), puis relie tout avec `~/Cockpit/bin/cockpit link`.
-
-> **À toi de jouer** : confirme ou refuse chaque proposition. Pour chaque jeton, l'agent ouvre le champ de saisie sécurisée avec le lien de la page qui le crée. Ne colle jamais un jeton dans la conversation. Si ton interface n'a pas de saisie sécurisée, crée l'élément toi-même dans l'app de ton gestionnaire, coffre `Cockpit`, champ caché `token`.
 
 **Résultat attendu** : les skills choisis apparaissent dans `~/.claude/skills` et `~/.codex/skills`, chaque `test.sh` passe, et `~/Cockpit/bin/cockpit doctor` n'affiche plus « Instructions précédentes non reprises ».
 
-**Si ça échoue** : un `test.sh` en échec indique un jeton aux droits insuffisants ou mal rangé. L'agent te redonne la saisie sécurisée, puis range la nouvelle valeur avec `--replace`. Un code 3, 4 ou 6 est expliqué dans [le dépannage](depannage.md).
+**Si ça échoue** : un `test.sh` en échec indique un jeton aux droits insuffisants ou mal rangé. Rouvre la saisie sécurisée, puis range la nouvelle valeur avec `--replace`. Un code 3, 4 ou 6 est expliqué dans [le dépannage](depannage.md).
 
-## 7. Sauvegarder ton profil
+## 8. Terminer
+
+Dis à la personne, en quelques lignes : ce qui est branché (test réussi), ce qu'elle a refusé ou reporté, et comment revenir en arrière en une phrase (« Pour tout défaire, demande-le-moi, ou lance `bash ~/.cockpit-backup/dernier/restaurer.sh` »). Ajoute qu'elle pourra taper `/cockpit` dans une nouvelle conversation pour voir l'état de Cockpit.
+
+**Résultat attendu** : `~/Cockpit/bin/cockpit doctor` sans ligne ❌ et le profil publié (`~/Cockpit/bin/cockpit sync`, proposé par l'onboarding).
+
+**Si ça échoue** : s'il reste une ligne ❌, dis laquelle et ce qu'elle demande, d'après [le dépannage](depannage.md).
+
+## 9. Sauvegarder ton profil
 
 Ton profil (`~/Cockpit/profile/`) est un dépôt git privé à toi. Publie-le après chaque changement :
 
@@ -179,7 +269,7 @@ Si ton profil n'a pas encore de dépôt distant, tu vois plutôt l'avertissement
 
 **Si ça échoue** :
 
-- `Profil sans dépôt distant` (avertissement de `sync`, ou ligne rouge de `doctor`) : crée un dépôt privé et pousse le profil.
+- `Profil sans dépôt distant` (avertissement de `sync`, ou ligne rouge de `doctor`) : crée un dépôt privé et pousse le profil. C'est une action externe : l'agent te montre d'abord l'effet (avant : profil seulement sur ce Mac, après : dépôt privé `cockpit-profil` sur GitHub) et attend ton oui.
   ```bash
   gh repo create cockpit-profil --private --source ~/Cockpit/profile --push
   ```
@@ -187,27 +277,25 @@ Si ton profil n'a pas encore de dépôt distant, tu vois plutôt l'avertissement
 - `publication refusée, secret probable en clair` : un fichier du profil contient une valeur. Range-la avec la saisie sécurisée, remplace-la par une référence `cockpit://`, puis relance.
 - `conflit avec les changements de l'autre Mac` : rien n'a été publié. Les fichiers en cause sont listés, à résoudre à la main.
 
-## 8. Ajouter un deuxième Mac
+## 10. Ajouter un deuxième Mac
 
-Sur le nouveau Mac, refais les étapes 1, 3 et 4. À la question du profil, choisis `1` (cloner un profil existant) et donne l'URL de ton dépôt de profil. Pour la retrouver depuis le premier Mac :
+Sur le nouveau Mac, colle le même message à ton agent. À la question du profil, choisis « Cloner un profil existant » : l'agent te propose l'URL de ton dépôt de profil. Pour la retrouver depuis le premier Mac :
 
 ```bash
 git -C ~/Cockpit/profile remote get-url origin
 ```
 
-**Résultat attendu** : une URL du type `https://github.com/<ton-compte>/cockpit-profil.git`. Sur le nouveau Mac, `cockpit setup` reprend le gestionnaire déjà choisi sans autre question, crée l'identité de ce Mac chez lui et finit par `cockpit doctor`.
-
-> **À toi de jouer** : la connexion au gestionnaire se fait comme à l'étape 4, une fois par Mac. Chaque Mac a sa propre identité sur le même coffre.
+**Résultat attendu** : une URL du type `https://github.com/<ton-compte>/cockpit-profil.git`. Sur le nouveau Mac, `cockpit setup` reprend le gestionnaire déjà choisi, crée l'identité de ce Mac chez lui et finit par `cockpit doctor`. Avec Proton Pass ou 1Password, tu valides une connexion dans le navigateur, une fois par Mac. Chaque Mac a sa propre identité sur le même coffre.
 
 Ce qui ne vaut que pour un Mac va dans `~/Cockpit/profile/machines/<nom-du-mac>.md`, ajouté aux instructions de ce Mac seulement.
 
 **Si ça échoue** :
 
 - `Clonage du profil impossible` : vérifie l'URL et que `gh auth status` est connecté au bon compte.
-- `Le dépôt cloné n'a pas de cockpit.json` : l'URL désigne un autre dépôt. Il a été retiré, relance `~/Cockpit/bin/cockpit setup`.
+- `Le dépôt cloné n'a pas de cockpit.json` : l'URL désigne un autre dépôt. Il a été retiré, l'agent te repose la question.
 - Avec le trousseau macOS, les valeurs ne suivent pas : `~/Cockpit/bin/cockpit doctor --secrets` liste les éléments à recréer sur ce Mac (noms seulement). Pour plusieurs Macs, préfère Proton Pass ou 1Password.
 
-## 9. Revenir en arrière
+## 11. Revenir en arrière
 
 Avant `setup`, `link`, un `pull` qui avance, le `link` qui suit un `sync`, `uninstall`, `restore` et chaque écriture de l'onboarding, Cockpit prend un instantané dans `~/.cockpit-backup/` : tes instructions, les liens de skills, les MCP, la tâche launchd, l'état de Cockpit et les commits du moteur et du profil. Aucune valeur gérée par Cockpit n'y entre. Tes propres fichiers (`~/.codex/config.toml`, ton ancien `CLAUDE.md` ou `AGENTS.md`) y sont copiés tels quels, avec ce qu'ils contiennent, dans un dossier en mode 700.
 
@@ -246,7 +334,7 @@ bash ~/.cockpit-backup/dernier/restaurer.sh
 
 On garde les 20 derniers instantanés et tous ceux de moins de 30 jours. Ceux d'avant `setup` et `uninstall` sont gardés jusqu'à ce que tu les supprimes.
 
-## 10. Mettre à jour
+## 12. Mettre à jour
 
 Le moteur puis le profil se mettent à jour seuls toutes les heures (tâche launchd `ch.cockpit.pull`, en avance rapide uniquement). Pour le faire tout de suite :
 
@@ -269,7 +357,7 @@ Une fois par an, l'identité machine de Proton Pass, 1Password ou Bitwarden expi
 - `dépôt modifié localement` : tu as modifié le profil sans le publier. Lance `~/Cockpit/bin/cockpit sync "<message>"`.
 - `historique divergé avec le dépôt distant` : rien n'a été modifié. Pour le profil, `~/Cockpit/bin/cockpit sync` le règle. Pour le moteur, voir [le dépannage](depannage.md).
 
-## 11. Désinstaller
+## 13. Désinstaller
 
 ```bash
 ~/Cockpit/bin/cockpit uninstall
@@ -282,3 +370,59 @@ Une fois désinstallé, `cockpit link`, `cockpit sync` et `cockpit pull` réinst
 **Résultat attendu** : `Cockpit est désinstallé.`, puis les chemins du moteur et du profil, à supprimer à la main si tu le veux.
 
 **Si ça échoue** : `cockpit restore` revient en arrière. Avant de supprimer `~/Cockpit`, vérifie que ton profil est poussé (`git -C ~/Cockpit/profile status` puis `~/Cockpit/bin/cockpit sync`), puisqu'il vit dans `~/Cockpit/profile`.
+
+## Sans agent
+
+Tu peux aussi tout faire toi-même dans l'app Terminal. Il te faut macOS, [Homebrew](https://brew.sh) et une identité git (`git config --global user.name "<ton-nom>"` et `git config --global user.email "<ton-adresse>"`). Lis d'abord le script, il est court : [install.sh](../install.sh). Puis lance :
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/noquioz/cockpit/main/install.sh)"
+```
+
+Le script installe `git`, `gh` et `jq` s'ils manquent, te connecte à GitHub si besoin (`gh auth login`, code à valider dans le navigateur), clone le moteur dans `~/Cockpit`, puis lance `cockpit setup`, qui prend un instantané puis te pose ses questions au clavier :
+
+1. **Profil** : `2` pour créer un profil (premier Mac), `1` pour cloner un profil existant (voir l'étape 10).
+2. **Ton nom**, propriétaire du profil.
+3. **Dépôt GitHub privé** pour sauvegarder le profil : réponds `o` pour que Cockpit le crée (`cockpit-profil` par défaut). C'est une action externe, elle n'a lieu que sur ton oui.
+4. **Gestionnaire de secrets** (voir le tableau de l'étape 5). Le menu a un ordre fixe : `1` 1Password, `2` Proton Pass, `3` Bitwarden, `4` Trousseau macOS. Une réponse vide prend le fournisseur « recommandé » affiché entre crochets (`Choix [2] :`), qui dépend des apps installées sur ton Mac. Pour le Trousseau macOS, réponds donc `4`.
+
+Pour scripter l'installation, une ligne par réponse (profil, nom, dépôt GitHub, fournisseur). Avant tout clone, passe-les au script téléchargé :
+
+```bash
+printf '%s\n' 2 Essai N 4 | bash -c "$(curl -fsSL https://raw.githubusercontent.com/noquioz/cockpit/main/install.sh)"
+```
+
+(`printf … | bash install.sh` ne convient que si tu as déjà le dépôt cloné et que tu lances le script depuis son dossier.)
+
+Si les réponses s'épuisent, seul le fournisseur a une valeur par défaut (le « recommandé »). Le choix du profil s'arrête sur « Choix invalide » et ton nom sur « Nom vide », sans rien créer. Une réponse vide au dépôt GitHub vaut non : aucun dépôt n'est créé.
+
+Puis vient l'identité de ce Mac chez ton gestionnaire, limitée au seul coffre `Cockpit` :
+
+> **À toi de jouer**, selon ton gestionnaire :
+> - **Proton Pass** : ouvre le lien affiché et valide la connexion dans le navigateur. Cockpit crée le coffre `Cockpit` s'il manque, puis l'agent `cockpit-<nom-du-mac>`, valable 1 an.
+> - **1Password** : dans l'app, active Réglages, Développeur, Intégrer avec 1Password CLI (ou lance `op signin`). Réponds ensuite à la question du droit `write_items` : `o` permet à Cockpit de ranger tes secrets, sinon tu les créeras dans l'app.
+> - **Bitwarden** : dans l'app web, Secrets Manager, crée un machine account `cockpit-<nom-du-mac>`, donne-lui accès au projet de Cockpit, crée-lui un jeton d'accès et colle-le quand le terminal le demande. La saisie reste invisible.
+> - **Trousseau macOS** : rien à faire.
+
+**Résultat attendu** : une suite de lignes ✅, la sortie de `cockpit doctor`, puis la dernière ligne :
+
+```text
+Ouvre ton agent et tape /cockpit onboard : Cockpit y détecte tes outils et te recommande des intégrations.
+```
+
+Fais-le : l'onboarding de l'étape 7 se lance par `/cockpit onboard` (ou « Suis l'onboarding du skill cockpit » si ton agent ne connaît pas cette syntaxe). Pour chaque jeton, l'agent ouvre la saisie sécurisée avec le lien de la page qui le crée. Ne colle jamais un jeton dans la conversation.
+
+Des avertissements ⚠️ sont normaux à ce stade, par exemple « aucune synchronisation enregistrée pour l'instant », « Instructions précédentes non reprises », « Pas de motif personnel dans profile/neutralite.txt, neutralité du moteur non vérifiée » (`neutralite.txt` liste les motifs personnels qui ne doivent jamais partir dans le moteur : il ne compte que si tu publies des changements du moteur) ou, après un `restore`, « Mises à jour suspendues depuis un retour arrière » (voir l'étape 12).
+
+**Si ça échoue** :
+
+- `Homebrew est absent` : installe-le depuis [brew.sh](https://brew.sh) avec la commande officielle, puis ouvre un nouveau terminal.
+  ```bash
+  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+  ```
+- `<chemin>/Cockpit existe et n'est pas un Cockpit. Rien n'a été modifié : déplace ce dossier puis relance.` (`<chemin>` est ton dossier personnel) : déplace ce dossier, puis relance.
+- `Identité git absente` : donne ton nom et ton adresse à git (voir plus haut), puis relance `~/Cockpit/bin/cockpit setup`.
+- Sans curl, installation à la main : `gh repo clone noquioz/cockpit ~/Cockpit`, puis `~/Cockpit/bin/cockpit setup`.
+- Une relance de `~/Cockpit/bin/cockpit setup` reprend là où l'installation s'est arrêtée.
+- Pour tout annuler, la commande affichée par `install.sh` remet la machine comme avant : `bash ~/.cockpit-backup/dernier/restaurer.sh`. Si ce fichier n'existe pas, rien n'avait encore été modifié.
+- Le reste est décrit dans [le dépannage](depannage.md).
