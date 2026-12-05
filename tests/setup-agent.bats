@@ -185,6 +185,8 @@ STUB
 }
 
 @test "--questions : 1Password demande le droit d'écriture" {
+  fake_op
+  touch "$BATS_TEST_TMPDIR/personal-session"
   questions --profil nouveau --nom A --depot-github non --fournisseur 1password
   [ "$(jq -r .id <<<"$output")" = op_ecriture ]
   [ "$(jq -r .option <<<"$output")" = --op-ecriture ]
@@ -217,7 +219,7 @@ STUB
   run "$COCKPIT" setup --questions --profil nouveau --nom X --depot-github oui --nom-depot d --fournisseur proton
   [ "$status" -eq 0 ]
   [ "$(empreinte)" = "$avant" ]
-  ! grep -q "^brew \|^gh \|pass-cli" "$STUB_LOG" || false
+  ! grep -q "^brew \|^gh \|pass-cli login\|vault create\|agent create" "$STUB_LOG" || false
 }
 
 @test "relance : profil créé, fournisseur absent, --questions repart du fournisseur" {
@@ -362,6 +364,46 @@ STUB
   ! grep -q "pass-cli login" "$STUB_LOG" || false
 }
 
+@test "nouveau profil, Proton ou 1Password sans session : connexion demandée avant fini, avec le fournisseur" {
+  questions --profil nouveau --nom A --depot-github non --fournisseur proton
+  [ "$(jq -r .id <<<"$output")" = connexion ]
+  [ "$(jq -r .commande <<<"$output")" = "$REPO/bin/cockpit connexion --fournisseur proton" ]
+  [[ "$(jq -r .question <<<"$output")" == *"Proton Pass"* ]]
+  ! grep -q "pass-cli login" "$STUB_LOG" || false
+  fake_op
+  questions --profil nouveau --nom A --depot-github non --fournisseur 1password --op-ecriture oui
+  [ "$(jq -r .id <<<"$output")" = connexion ]
+  [ "$(jq -r .commande <<<"$output")" = "$REPO/bin/cockpit connexion --fournisseur 1password" ]
+  # Exécution : code 2 avant de créer le profil.
+  run "$COCKPIT" setup --profil nouveau --nom A --depot-github non --fournisseur proton </dev/null
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"Connexion requise : lance cockpit connexion."* ]]
+  [ ! -e "$P" ]
+  # Sans profil, cockpit connexion prend le fournisseur en option.
+  stub pass-cli 'echo "pass-cli $*" >> "$STUB_LOG"; case "$1" in login) touch "$BATS_TEST_TMPDIR/ok" ;; info) [ -e "$BATS_TEST_TMPDIR/ok" ] ;; esac'
+  run "$COCKPIT" connexion --fournisseur proton </dev/null
+  [ "$status" -eq 0 ]
+  grep -q "pass-cli login" "$STUB_LOG"
+  [ ! -e "$P" ]
+  run "$COCKPIT" connexion </dev/null
+  [ "$status" -eq 3 ]
+  run "$COCKPIT" connexion --fournisseur inconnu </dev/null
+  [ "$status" -eq 2 ]
+}
+
+@test "cockpit connexion 1Password : la session imprimée par op signin n'est jamais affichée" {
+  add_profile onepassword
+  stub op 'echo "op $*" >> "$STUB_LOG"
+case "$1" in
+  signin) echo "export OP_SESSION_x=\"SECRETVALUE\""; touch "$BATS_TEST_TMPDIR/personal-session" ;;
+  whoami) [ -e "$BATS_TEST_TMPDIR/personal-session" ] ;;
+esac'
+  run "$COCKPIT" connexion </dev/null
+  [ "$status" -eq 0 ]
+  grep -q "^op signin" "$STUB_LOG"
+  [[ "$output" != *SECRETVALUE* ]]
+}
+
 @test "cockpit connexion : Proton lance la connexion personnelle, code 0 une fois connecté" {
   add_profile proton
   stub pass-cli 'echo "pass-cli $*" >> "$STUB_LOG"; case "$1" in login) echo "https://account.proton.me/x"; touch "$BATS_TEST_TMPDIR/ok" ;; info) [ -e "$BATS_TEST_TMPDIR/ok" ] ;; esac'
@@ -474,4 +516,28 @@ STUB
   run "$COCKPIT" setup --sans-questions </dev/null
   [ "$status" -eq 2 ]
   [[ "$output" == *"Réponse manquante : --bws-jeton-fichier."* ]]
+}
+
+@test "Bitwarden sans clavier : lien symbolique ou fichier d'un autre propriétaire refusé, laissé intact" {
+  add_profile bitwarden
+  fake_keychain
+  fake_bws
+  echo '[{"object":"project","id":"proj-a","name":"Alpha"}]' > "$BATS_TEST_TMPDIR/projects.json"
+  printf '0.jeton-agent' > "$BATS_TEST_TMPDIR/cible"
+  ln -s "$BATS_TEST_TMPDIR/cible" "$BATS_TEST_TMPDIR/lien"
+  run "$COCKPIT" setup --bws-jeton-fichier "$BATS_TEST_TMPDIR/lien" </dev/null
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"lien symbolique"* ]]
+  [ -L "$BATS_TEST_TMPDIR/lien" ]
+  [ "$(cat "$BATS_TEST_TMPDIR/cible")" = 0.jeton-agent ]
+  [ ! -e "$FAKE_KC/cockpit-bitwarden-ma@cockpit-testmac" ]
+  [[ "$output" != *jeton-agent* ]]
+  # Fichier de root : refusé sans tentative d'effacement.
+  [ "$(stat -f %u /etc/hosts)" = 0 ]
+  [ "$(id -u)" != 0 ] || skip "lancé en root"
+  run "$COCKPIT" setup --bws-jeton-fichier /etc/hosts </dev/null
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"propriétaire"* ]]
+  [ -f /etc/hosts ]
+  [ ! -e "$FAKE_KC/cockpit-bitwarden-ma@cockpit-testmac" ]
 }

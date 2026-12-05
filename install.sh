@@ -24,8 +24,8 @@ if ! command -v brew >/dev/null 2>&1; then
   exit 1
 fi
 
-# 3. git et gh : seulement ceux qui manquent.
-for outil in git gh; do
+# 3. git, gh et jq (lu par cockpit setup --questions) : seulement ceux qui manquent.
+for outil in git gh jq; do
   command -v "$outil" >/dev/null 2>&1 || { warn "Installation de ${outil}…"; brew install "$outil"; }
 done
 

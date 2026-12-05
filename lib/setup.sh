@@ -394,16 +394,32 @@ cmd_renew() {
   provider_renew
 }
 
-# cockpit connexion : connexion personnelle au fournisseur du profil (lien affiché, attente de la
-# validation dans le navigateur ou l'app). Code 0 une fois connecté. Lancée par l'agent en
-# arrière-plan quand setup répond « Connexion requise ».
+# cockpit connexion [--fournisseur <réponse>] : connexion personnelle au fournisseur du profil,
+# ou à celui donné tant que le profil n'en a pas (lien affiché, attente de la validation dans le
+# navigateur ou l'app). Code 0 une fois connecté. Lancée par l'agent en arrière-plan quand
+# setup répond « Connexion requise ».
 cmd_connexion() {
-  [ $# -eq 0 ] || { say_err "Usage : cockpit connexion"; return 2; }
+  local given="" current=""
+  case "$#:${1:-}" in
+    0:) ;;
+    2:--fournisseur)
+      _setup_check_value fournisseur "$2" 1password proton bitwarden trousseau || return
+      given="$(_setup_provider_type "$2")" ;;
+    *) say_err "Usage : cockpit connexion [--fournisseur 1password|proton|bitwarden|trousseau]"; return 2 ;;
+  esac
   if [ "${CODEX_SANDBOX:-}" = seatbelt ]; then
     say_err "Commande lancée dans le bac à sable de Codex : relance-la avec un accès complet (demande d'élévation)."
     return 6
   fi
-  provider_load || return
+  current="$(jq -r '.provider.type // "" | strings' "$(profile_dir)/cockpit.json" 2>/dev/null)" || current=""
+  if [ -z "$current" ] && [ -n "$given" ]; then
+    # Profil pas encore créé ou fournisseur pas encore enregistré : adaptateur de la réponse.
+    # shellcheck source=/dev/null
+    . "$PROVIDER_LIB/providers/$given.sh"
+    PROVIDER_TYPE="$given"
+  else
+    provider_load || return
+  fi
   case "$PROVIDER_TYPE" in
     proton)
       provider_install || return
@@ -419,7 +435,8 @@ cmd_connexion() {
       provider_install || return
       if ! _op_perso whoami >/dev/null 2>&1 </dev/null; then
         say_warn "Connexion à ton compte 1Password : valide dans l'app 1Password ou dans le navigateur."
-        _op_perso signin || true
+        # Sortie jetée : sans l'intégration de l'app, op signin imprime un jeton de session.
+        _op_perso signin >/dev/null || true
         _op_ensure_personal_session || return
       fi
       say_ok "Connecté à 1Password." ;;

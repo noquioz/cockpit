@@ -22,9 +22,14 @@ _sq_emit() {
 
 _sq_fini() { jq -cn '{fini: true}'; }
 
-# _sq_connexion <libellé du fournisseur> : la personne valide une connexion dans son navigateur.
+# _sq_connexion <libellé du fournisseur> <enregistré> : la personne valide une connexion dans
+# son navigateur. Fournisseur pas encore enregistré dans le profil : la commande le reçoit en
+# option (--fournisseur, réponse déjà donnée).
 _sq_connexion() {
-  jq -cn --arg q "Connexion à $1 : valide dans ton navigateur" --arg c "$(_setup_engine)/bin/cockpit connexion" \
+  local cmd
+  cmd="$(_setup_engine)/bin/cockpit connexion"
+  [ -n "$2" ] || cmd="$cmd --fournisseur $SETUP_A_FOURNISSEUR"
+  jq -cn --arg q "Connexion à $1 : valide dans ton navigateur" --arg c "$cmd" \
     '{id: "connexion", type: "connexion", question: $q, commande: $c, option: null}'
 }
 
@@ -129,8 +134,8 @@ _sq_onepassword() {
       oui
     return
   fi
-  if [ -n "$1" ] && _sq_probes && command -v op >/dev/null 2>&1 && ! _op_perso whoami >/dev/null 2>&1 </dev/null; then
-    _sq_connexion 1Password
+  if _sq_probes && command -v op >/dev/null 2>&1 && ! _op_perso whoami >/dev/null 2>&1 </dev/null; then
+    _sq_connexion 1Password "$1"
     return
   fi
   _sq_fini
@@ -139,8 +144,8 @@ _sq_onepassword() {
 # _sq_proton <enregistré> : connexion personnelle (setup renouvelle l'agent à chaque passage).
 _sq_proton() {
   _sq_provider_lib proton
-  if [ -n "$1" ] && _sq_probes && command -v pass-cli >/dev/null 2>&1 && ! _pass_perso info >/dev/null 2>&1 </dev/null; then
-    _sq_connexion "Proton Pass"
+  if _sq_probes && command -v pass-cli >/dev/null 2>&1 && ! _pass_perso info >/dev/null 2>&1 </dev/null; then
+    _sq_connexion "Proton Pass" "$1"
     return
   fi
   _sq_fini
