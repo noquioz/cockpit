@@ -157,6 +157,34 @@ echo "faux-token-de-test"'
   [ "$(cat "$BATS_TEST_TMPDIR/env-recu")" = "DEMO_TOKEN=pass://Cockpit/demo-test/token" ]
 }
 
+@test "PATH : dossiers de Homebrew ajoutés s'ils existent et manquent, sans doublon" {
+  local brew="$BATS_TEST_TMPDIR/brew bin" autre="$BATS_TEST_TMPDIR/autre"
+  mkdir -p "$brew" "$autre"
+  run env PATH="/usr/bin:/bin" COCKPIT_BREW_PATH="$brew:$BATS_TEST_TMPDIR/absent:$autre" \
+    /bin/bash -c '. "$0/lib/common.sh"; printf "%s" "$PATH"' "$REPO"
+  [ "$output" = "/usr/bin:/bin:$brew:$autre" ]
+  run env PATH="$brew:/usr/bin:/bin" COCKPIT_BREW_PATH="$brew" \
+    /bin/bash -c '. "$0/lib/common.sh"; printf "%s" "$PATH"' "$REPO"
+  [ "$output" = "$brew:/usr/bin:/bin" ]
+  # Valeur par défaut : Homebrew sur Apple Silicon, puis sur Intel.
+  grep -qF 'COCKPIT_BREW_PATH-/opt/homebrew/bin:/usr/local/bin' "$REPO/lib/common.sh"
+}
+
+@test "Homebrew hors du PATH (Mac neuf) : with-secrets et cockpit trouvent quand même ses outils" {
+  local brew="$BATS_TEST_TMPDIR/homebrew/bin"
+  mkdir -p "$brew"
+  mv "$STUBS/pass-cli" "$brew/pass-cli"
+  PATH="$STUBS:/usr/bin:/bin" run "$WS" demo -- true
+  [ "$status" -ne 0 ]
+  PATH="$STUBS:/usr/bin:/bin" COCKPIT_BREW_PATH="$brew" run "$WS" demo -- true
+  [ "$status" -eq 0 ]
+  [ "$(cat "$BATS_TEST_TMPDIR/env-recu")" = "DEMO_TOKEN=pass://Cockpit/demo-test/token" ]
+  printf 'valeur\n' > "$BATS_TEST_TMPDIR/saisie"
+  PATH="$STUBS:/usr/bin:/bin" COCKPIT_BREW_PATH="$brew" run "$COCKPIT" secret demo-nouveau --file "$BATS_TEST_TMPDIR/saisie"
+  [ "$status" -eq 0 ]
+  grep -q "pass-cli item create" "$STUB_LOG"
+}
+
 @test "se reconnecte même si une session périmée subsiste" {
   touch "$BATS_TEST_TMPDIR/session-perimee"
   STUB_INFO_STATUS=1 run "$WS" demo -- true

@@ -5,6 +5,27 @@ BACKUP_ROOT="$HOME/.cockpit-backup"
 LOG_DIR="$HOME/Library/Logs/cockpit"
 COCKPIT_STATE_DIR="$HOME/Library/Application Support/cockpit"
 
+# Homebrew neuf (Apple Silicon) n'est dans aucun profil de shell : sans lui, jq, pass-cli ou op
+# manquent dans chaque nouvelle conversation d'un agent, sous launchd ou dans un MCP. Ses dossiers
+# (COCKPIT_BREW_PATH, séparés par « : ») sont ajoutés en fin de PATH s'ils existent et manquent.
+_cockpit_brew_path() {
+  local rest="${COCKPIT_BREW_PATH-/opt/homebrew/bin:/usr/local/bin}" d
+  while [ -n "$rest" ]; do
+    d="${rest%%:*}"
+    case "$rest" in
+      *:*) rest="${rest#*:}" ;;
+      *) rest="" ;;
+    esac
+    { [ -n "$d" ] && [ -d "$d" ]; } || continue
+    case ":$PATH:" in
+      *":$d:"*) ;;
+      *) PATH="$PATH:$d" ;;
+    esac
+  done
+  export PATH
+}
+_cockpit_brew_path
+
 cockpit_root() { printf '%s\n' "${COCKPIT_ROOT:-$HOME/Cockpit}"; }
 
 cockpit_machine() {
