@@ -2,7 +2,7 @@
 
 Ici, `cockpit` désigne `~/Cockpit/bin/cockpit`. Lance d'abord `~/Cockpit/bin/cockpit doctor` : chaque ligne ❌ dit ce qui ne va pas et quoi lancer. Cette page reprend chaque code de sortie et chaque ligne rouge, avec sa cause et la commande qui règle.
 
-## Tout remettre comme avant
+## Remettre Cockpit comme avant
 
 Si une opération de Cockpit a laissé ta machine dans un mauvais état, reviens au dernier instantané :
 
