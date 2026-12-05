@@ -13,6 +13,9 @@ setup_sandbox() {
   mkdir -p "$HOME/.claude/skills" "$HOME/.codex/skills" "$COCKPIT_ROOT/skills" "$COCKPIT_ROOT/instructions" "$STUBS"
   printf '# Base\n' > "$COCKPIT_ROOT/instructions/base.md"
   export PATH="$STUBS:$PATH"
+  # Dossiers de Homebrew ajoutés au PATH par lib/common.sh : aucun dans les tests, pour que les
+  # PATH réduits restent réduits (outils du vrai Homebrew jamais trouvés).
+  export COCKPIT_BREW_PATH=""
   export STUB_LOG="$BATS_TEST_TMPDIR/stub.log"
   : > "$STUB_LOG"
 }
