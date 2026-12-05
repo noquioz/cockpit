@@ -25,7 +25,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/noquioz/cockpit/main/ins
 
 Après le script, ouvre ton agent et tape `/cockpit onboard`. Par l'agent, l'onboarding suit l'installation tout seul.
 
-Avant de commencer, note la commande de retour arrière. Elle remet ta machine comme avant, même si Cockpit ne marche plus :
+Avant de commencer, note la commande de retour arrière. Elle existe dès le premier `setup` et remet ce que Cockpit a modifié (instructions, liens de skills, MCP, tâche launchd), même si Cockpit ne marche plus. Homebrew, `gh`, le dépôt GitHub du profil, l'identité de ce Mac chez le gestionnaire et la configuration git globale restent :
 
 ```bash
 bash ~/.cockpit-backup/dernier/restaurer.sh
@@ -37,7 +37,7 @@ bash ~/.cockpit-backup/dernier/restaurer.sh
    - toutes les questions arrivent dans la conversation, en choix à cliquer ou en champ à remplir, avec une option « (Recommandé) »,
    - aucune question n'est posée dans le Terminal et l'agent ne te demande jamais de l'ouvrir (seule exception : installer Homebrew hors T3 Code),
    - la question du dépôt GitHub dit ce qui sera créé avant que rien ne le soit,
-   - la connexion à GitHub (un code et un lien) et à Proton Pass ou 1Password (un lien) se valident dans le navigateur, sans rien taper ailleurs,
+   - la connexion à GitHub (un code et un lien) et à Proton Pass (un lien) se valident dans le navigateur, celle à 1Password dans l'app 1Password (sans lien), sans rien taper ailleurs,
    - l'onboarding enchaîne seul, sans que tu tapes `/cockpit onboard`, et les intégrations se choisissent par cases à cocher,
    - le premier `doctor` est vert (ou seulement « Profil sans dépôt distant » si tu as refusé le dépôt).
    Dis-nous chaque fois où tu as hésité ou attendu sans savoir pourquoi.
