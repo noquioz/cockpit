@@ -12,7 +12,7 @@ Prérequis : `"$C" setup` a été lancé (profil présent, fournisseur de secret
 Règles constantes :
 
 - Lecture libre. Toute écriture (profil, configuration d'un outil, coffre, dépôt distant) se fait seulement après avoir montré l'effet à l'utilisateur (avant → après) et reçu sa confirmation explicite, une par écriture ou par lot clairement annoncé.
-- Chaque question et chaque confirmation passent par l'outil de questions de l'interface (`AskUserQuestion` ou équivalent) : 2 à 4 options, la recommandée en premier avec « (Recommandé) », au plus 4 questions par appel, seulement des questions indépendantes. Sans outil de question : une question par message, options numérotées, la recommandée en premier. L'effet avant → après se lit dans la question elle-même, et la réponse vaut confirmation.
+- Chaque question et chaque confirmation passent par l'outil de questions de l'interface (`AskUserQuestion` si l'agent l'a, sinon son équivalent) : toujours 2 à 4 options, jamais une seule, la recommandée en premier avec « (Recommandé) », au plus 4 questions par appel, seulement des questions indépendantes. Sans outil de question : une question par message, options numérotées, la recommandée en premier. L'effet avant → après se lit dans la question elle-même, et la réponse vaut confirmation.
 - Chaque jeton passe par la saisie sécurisée de l'interface si elle en a une, sinon par la fenêtre macOS de `"$C" secret <élément> --dialogue --titre "<texte>" --lien <page du jeton>` (procédure du skill `secrets`). Jamais de jeton dans la conversation.
 - Agent dans un bac à sable (code 6) : lancer `cockpit`, `with-secrets` et les CLI du gestionnaire avec un accès complet.
 
@@ -57,7 +57,7 @@ Ne rien recommander sans signal détecté. Ne jamais afficher le contenu des con
 
 ## 2. Choisir
 
-Après le tableau, une question à cases à cocher : « Quelles intégrations brancher ? ». Avec `AskUserQuestion`, `multiSelect: true`, une option par recommandation (libellé = le service, description = pourquoi et ce qu'il faudra fournir, par exemple un jeton). Le texte de la question dit l'effet : ajout des skills cochés à `skills` de `$P/cockpit.json` et liens pour les deux agents. Au plus 4 options par question : au-delà, plusieurs questions dans le même appel (« Intégrations recommandées (1/2) », « (2/2) »), les plus pertinentes d'abord. Sans outil de question : la liste numérotée, et l'utilisateur répond par les numéros (« 1, 3 » ou « aucune »).
+Après le tableau, une question à cases à cocher : « Quelles intégrations brancher ? ». Avec `AskUserQuestion`, `multiSelect: true`, une option par recommandation (libellé = le service, description = pourquoi et ce qu'il faudra fournir, par exemple un jeton). Le texte de la question dit l'effet : ajout des skills cochés à `skills` de `$P/cockpit.json` et liens pour les deux agents. De 2 à 4 options par question (l'outil refuse une seule option) : au-delà de 4, plusieurs questions dans le même appel (« Intégrations recommandées (1/2) », « (2/2) »), les plus pertinentes d'abord, réparties sans laisser une question à une seule option (5 donne 3 + 2, pas 4 + 1). Une seule recommandation : ses deux options sont le service et « Aucune pour l'instant ». Aucune recommandation : pas de question, le dire en une phrase et proposer `/cockpit ajoute <service>` pour plus tard (section 5). Sans outil de question : la liste numérotée, et l'utilisateur répond par les numéros (« 1, 3 » ou « aucune »).
 
 Ne rien faire sans réponse explicite. L'utilisateur peut tout refuser. Les cases cochées valent confirmation pour activer ces skills (étape 3.1). Chaque jeton reste demandé à part.
 
@@ -77,7 +77,7 @@ Pour chaque skill, dans l'ordre :
      ```bash
      "$C" secret <skill>-<compte> --file <fichier> [--field <champ>]
      ```
-   - Sans saisie sécurisée : la fenêtre macOS de `--dialogue` range la valeur elle-même. Elle attend la saisie : la lancer en arrière-plan ou avec un long délai, et dire à l'utilisateur qu'une fenêtre vient de s'ouvrir.
+   - Sans saisie sécurisée : la fenêtre macOS de `--dialogue` range la valeur elle-même. Avant de la lancer, prévenir l'utilisateur : « Une fenêtre va s'ouvrir pour saisir le jeton <service>, peut-être derrière tes autres fenêtres. » (une commande qui attend ne peut rien dire avant de finir). Puis la lancer en arrière-plan ou avec un long délai.
      ```bash
      "$C" secret <skill>-<compte> --dialogue --titre "Jeton <service> (droits : …)" --lien <page du jeton> [--field <champ>]
      ```
@@ -95,7 +95,7 @@ Pour chaque skill, dans l'ordre :
    ```
    En cas d'échec, lire le code de sortie (table du skill `secrets`), corriger, relancer. Un skill dont le test échoue n'est pas déclaré branché.
 
-Pour une entrée `type: cli`, proposer la commande d'installation ou de connexion par une question. Une connexion par le navigateur (par exemple `gh auth login --web --git-protocol https --hostname github.com`) se lance en arrière-plan : montrer le lien (et le code), ouvrir la page avec `open`, attendre la fin. Seule une commande qui exige vraiment un clavier est laissée à l'utilisateur dans son terminal. Pour une entrée `type: mcp`, montrer l'ajout à `$P/mcp/servers.json` (avec `secrets_service` s'il faut un secret, jamais de jeton en clair), puis `"$C" link` après confirmation.
+Pour une entrée `type: cli`, proposer la commande d'installation ou de connexion par une question. Une connexion par le navigateur (par exemple `gh auth login --web --clipboard --git-protocol https --hostname github.com`) se lance en arrière-plan : montrer le lien (et le code), ouvrir la page avec `open`, attendre la fin. Seule une commande qui exige vraiment un clavier est laissée à l'utilisateur dans son terminal. Pour une entrée `type: mcp`, montrer l'ajout à `$P/mcp/servers.json` (avec `secrets_service` s'il faut un secret, jamais de jeton en clair), puis `"$C" link` après confirmation.
 
 ## 4. Retirer les MCP remplacés
 

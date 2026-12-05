@@ -158,5 +158,5 @@ lancer() { run /bin/bash "$REPO/install.sh" < /dev/null; }
   unset COCKPIT_CLONE_URL
   GH_AUTH=1 lancer
   [ "$status" -eq 1 ]
-  [[ "$output" == *"gh auth login --web --git-protocol https --hostname github.com"* ]]
+  [[ "$output" == *"gh auth login --web --clipboard --git-protocol https --hostname github.com"* ]]
 }

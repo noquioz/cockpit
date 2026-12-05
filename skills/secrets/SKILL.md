@@ -63,7 +63,7 @@ WS="$HOME/Cockpit/skills/secrets/scripts/with-secrets"
      ```bash
      "$HOME/Cockpit/bin/cockpit" secret <service>-<compte> --dialogue --titre "Jeton <service> (droits : …)" --lien https://<page du jeton> [--field <champ>] [--replace]
      ```
-     La commande attend la saisie : la lancer en arrière-plan ou avec un long délai, et dire à l'utilisateur qu'une fenêtre vient de s'ouvrir. Code 1 : saisie annulée ou fenêtre impossible, rien n'est écrit. Pour une valeur qu'une autre commande attend dans un fichier (par exemple le jeton Bitwarden de `setup`) : `cockpit secret --dialogue --vers-fichier <fichier>` (fichier qui n'existe pas encore, créé en mode 600).
+     Avant de la lancer, prévenir l'utilisateur qu'une fenêtre va s'ouvrir, peut-être derrière ses autres fenêtres (une commande qui attend ne peut rien dire avant de finir). Puis la lancer en arrière-plan ou avec un long délai. Code 1 : saisie annulée ou fenêtre impossible, rien n'est écrit. Pour une valeur qu'une autre commande attend dans un fichier (par exemple le jeton Bitwarden de `setup`) : `cockpit secret --dialogue --vers-fichier <fichier>` (fichier qui n'existe pas encore, créé en mode 600).
    - Codex : lancer `cockpit secret` hors du bac à sable.
 2. `--replace` renouvelle un élément existant. Un élément = un secret : `--replace` refuse un élément à plusieurs champs, à modifier dans l'app du fournisseur. Code 1 : l'ancien élément n'a pas pu être retiré, le signaler à l'utilisateur.
 3. Ajouter la référence `cockpit://<élément>/<champ>` dans `~/Cockpit/profile/secrets/<service>.env`, puis vérifier l'accès avec le `test.sh` du service.

@@ -242,7 +242,7 @@ MOTIFS
   local f="$REPO/docs/installation.md" p
   for p in 'setup --questions' '--sans-setup' 'AskUserQuestion' '--dialogue' 'request_secret' \
     'multiSelect' '(Recommandé)' 'onboard.md' 'cockpit connexion' 'run_in_background' \
-    'gh auth login --web --git-protocol https --hostname github.com' '## Sans agent'; do
+    'gh auth login --web --clipboard --git-protocol https --hostname github.com' '## Sans agent'; do
     grep -qF -- "$p" "$f" || { echo "absent : $p"; return 1; }
   done
   ! grep -qF 'La personne les lance dans son propre terminal' "$f" || false
@@ -262,4 +262,15 @@ MOTIFS
   for p in 'Claude Code' 'Codex' 'T3 Code' '--dialogue' 'Terminal'; do
     grep -qF -- "$p" "$f" || { echo "absent : $p"; return 1; }
   done
+}
+
+@test "installation.md : chaque commande se suffit, Codex en accès complet, jamais une seule option" {
+  local f="$REPO/docs/installation.md" p
+  # Le shell de l'agent ne garde rien : pas de variable $C définie dans un bloc et reprise ailleurs.
+  ! grep -qF '"$C"' "$f" || false
+  for p in 'étapes 1 à 7' 'Créer un nouveau profil plutôt' "Aucune pour l'instant" 'une fenêtre va s'; do
+    grep -qF -- "$p" "$f" || { echo "absent : $p"; return 1; }
+  done
+  grep -qF "Aucune pour l'instant" "$REPO/skills/cockpit/onboard.md"
+  grep -qF '/cockpit ajoute' "$REPO/skills/cockpit/onboard.md"
 }
