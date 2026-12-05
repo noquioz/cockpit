@@ -7,11 +7,13 @@ _secret_usage() {
   return 2
 }
 
-# Script AppleScript fixe : titre et lien arrivent par l'environnement, jamais interpolés.
+# Script AppleScript fixe : titre et lien arrivent en arguments (argv), jamais interpolés dans
+# le code. Les arguments gardent l'UTF-8 (accents, guillemets), contrairement à system attribute
+# qui le lit comme du MacRoman. Ils ne sont ni secrets ni interprétés.
 # Renvoie « T » suivi de la valeur saisie, ou « L » si on a cliqué sur Ouvrir la page.
-_SECRET_APPLESCRIPT='
-set titre to system attribute "COCKPIT_TITRE"
-set lien to system attribute "COCKPIT_LIEN"
+_SECRET_APPLESCRIPT='on run argv
+set titre to item 1 of argv
+set lien to item 2 of argv
 if lien is "" then
   set boutons to {"Annuler", "Enregistrer"}
 else
@@ -19,7 +21,8 @@ else
 end if
 set reponse to display dialog titre default answer "" with hidden answer buttons boutons default button "Enregistrer" cancel button "Annuler"
 if button returned of reponse is "Ouvrir la page" then return "L"
-return "T" & (text returned of reponse)'
+return "T" & (text returned of reponse)
+end run'
 
 # _secret_dialogue <titre> <lien> : met la valeur saisie dans SECRET_VALUE (variable du shell,
 # jamais un argument). Codes : 0 saisie, 1 annulée ou fenêtre impossible (message déjà affiché).
@@ -33,7 +36,8 @@ _secret_dialogue() {
   }
   while :; do
     rc=0
-    out="$(COCKPIT_TITRE="$titre" COCKPIT_LIEN="$lien" osascript -e "$_SECRET_APPLESCRIPT" 2>"$errf")" || rc=$?
+    # « -- » : un titre qui commence par un tiret reste un argument, pas une option d'osascript.
+    out="$(osascript -e "$_SECRET_APPLESCRIPT" -- "$titre" "$lien" 2>"$errf")" || rc=$?
     if [ "$rc" -ne 0 ]; then
       err="$(cat "$errf")"
       rm -f "$errf"
@@ -69,8 +73,9 @@ cmd_secret() {
     esac
   done
   if [ -n "$dialogue" ]; then
-    # La saisie vient de la fenêtre : ni --file, ni élément en plus de --vers-fichier.
-    [ -z "$file" ] && [ -z "$bad" ] || { _secret_usage; return; }
+    # La saisie vient de la fenêtre : ni --file, ni élément en plus de --vers-fichier. Un fichier
+    # reçu quand même est effacé, comme pour une option inconnue.
+    [ -z "$file" ] && [ -z "$bad" ] || { [ -z "$file" ] || rm -f "$file"; _secret_usage; return; }
     if [ -n "$tofile" ]; then
       [ -z "$item" ] || { _secret_usage; return; }
       if [ -e "$tofile" ] || [ -L "$tofile" ]; then
@@ -99,6 +104,12 @@ cmd_secret() {
       ""|*[!A-Za-z0-9_]*) say_err "Nom de champ invalide : « $field »."; return 2 ;;
     esac
   fi
+  if [ -z "$tofile" ]; then
+    # Profil et session vérifiés avant la fenêtre : un jeton souvent visible une seule fois ne
+    # se perd pas sur une session expirée (4), le bac à sable de Codex (6) ou un profil absent (3).
+    provider_load || return
+    provider_session || return
+  fi
   if [ -n "$dialogue" ]; then
     [ -n "$titre" ] || { [ -n "$tofile" ] && titre="Cockpit : saisie d'un secret" || titre="Cockpit : saisie de « $item »"; }
     _secret_dialogue "$titre" "$lien" || return 1
@@ -116,8 +127,6 @@ cmd_secret() {
     return 0
   fi
 
-  provider_load || return
-  provider_session || return
   owner="$(profile_get '.owner.name // empty | strings' 2>/dev/null)" || owner=""
   [ -n "$owner" ] || owner="l'utilisateur"
   COCKPIT_REASON="Saisie de $item par $owner"
