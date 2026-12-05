@@ -2,29 +2,15 @@
 
 Cockpit donne à Claude Code et à Codex les mêmes skills, les mêmes instructions globales et un accès à tes services sans jamais faire passer un secret par la conversation. Sur macOS, sur un ou plusieurs Macs.
 
-- **Skills** : un catalogue d'intégrations prêtes (GitHub, Google, Notion, Supabase, n8n, Coolify, Infomaniak, Bexio, revue de code…), plus les tiens, liés pour les deux agents.
-- **Instructions globales** : une base commune, tes règles personnelles et celles propres à chaque Mac, assemblées en un seul fichier pour Claude Code et Codex.
-- **Secrets** : rangés dans ton gestionnaire (Proton Pass, 1Password, Bitwarden ou trousseau macOS). Ton profil ne contient que des références, les agents lancent leurs commandes par `with-secrets`.
-- **Retour arrière** : chaque opération est précédée d'un instantané, et une seule commande remet ta machine comme avant.
-
-## Pour qui
-
-Pour les développeurs et les utilisateurs avancés qui travaillent avec Claude Code ou Codex sur Mac, veulent brancher leurs services proprement et retrouver la même configuration sur tous leurs Macs. Cockpit est en phase de test : [le guide des testeurs](TESTEURS.md) dit quoi essayer et comment faire un retour.
-
-## Prérequis
-
-- macOS et [Homebrew](https://brew.sh).
-- Un compte GitHub (`gh` est installé et connecté par l'installation si besoin).
-- Claude Code ou Codex.
-- Un gestionnaire de secrets : Proton Pass ou 1Password pour plusieurs Macs, le trousseau macOS pour un essai rapide.
-
 ## Installer
 
-Lis d'abord [install.sh](install.sh) : il est court, vérifie macOS et Homebrew, installe `git` et `gh` s'ils manquent, clone le moteur dans `~/Cockpit` et lance `cockpit setup`. Rien d'autre. Puis, dans ton terminal :
+Dans ton terminal :
 
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/noquioz/cockpit/main/install.sh)"
 ```
+
+Le script est court, lis-le avant si tu veux : [install.sh](install.sh) vérifie macOS et Homebrew, installe `git` et `gh` s'ils manquent, clone le moteur dans `~/Cockpit` et lance `cockpit setup`. Rien d'autre.
 
 Ou demande à ton agent :
 
@@ -33,6 +19,24 @@ Installe Cockpit en suivant https://github.com/noquioz/cockpit/blob/main/docs/in
 ```
 
 Le [guide d'installation](docs/installation.md) détaille chaque étape : choix du gestionnaire, installation, onboarding, deuxième Mac, sauvegarde, mise à jour, désinstallation. Une fois installé, ouvre ton agent et tape `/cockpit onboard` : Cockpit détecte tes outils, reprend tes anciennes instructions et te recommande des intégrations.
+
+### Prérequis
+
+- macOS et [Homebrew](https://brew.sh).
+- Un compte GitHub (`gh` est installé et connecté par l'installation si besoin).
+- Claude Code ou Codex.
+- Un gestionnaire de secrets : Proton Pass ou 1Password pour plusieurs Macs, le trousseau macOS pour un essai rapide.
+
+## Ce que fait Cockpit
+
+- **Skills** : un catalogue d'intégrations prêtes (GitHub, Google, Notion, Supabase, n8n, Coolify, Infomaniak, Bexio, revue de code…), plus les tiens, liés pour les deux agents.
+- **Instructions globales** : une base commune, tes règles personnelles et celles propres à chaque Mac, assemblées en un seul fichier pour Claude Code et Codex.
+- **Secrets** : rangés dans ton gestionnaire (Proton Pass, 1Password, Bitwarden ou trousseau macOS). Ton profil ne contient que des références, les agents lancent leurs commandes par `with-secrets`.
+- **Retour arrière** : chaque opération est précédée d'un instantané, et une seule commande remet ta machine comme avant.
+
+## Pour qui
+
+Pour les développeurs et les utilisateurs avancés qui travaillent avec Claude Code ou Codex sur Mac, veulent brancher leurs services proprement et retrouver la même configuration sur tous leurs Macs. Cockpit est en phase de test : [le guide des testeurs](TESTEURS.md) dit quoi essayer et comment faire un retour.
 
 ## Au quotidien
 
