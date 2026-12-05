@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installe Cockpit : vérifie macOS et Homebrew, installe git et gh, clone le moteur
 # dans ~/Cockpit, puis lance « cockpit setup ». Rien d'autre. À lire avant de lancer.
+# Option --sans-setup : s'arrête après le clone (pour un agent qui mène setup lui-même).
 set -euo pipefail
 
 DEPOT="${COCKPIT_DEPOT:-noquioz/cockpit}"   # dépôt GitHub du moteur
@@ -8,6 +9,14 @@ CIBLE="$HOME/Cockpit"
 ok()   { printf '✅ %s\n' "$*"; }
 warn() { printf '⚠️  %s\n' "$*"; }
 err()  { printf '❌ %s\n' "$*" >&2; }
+
+SANS_SETUP=0
+for arg in "$@"; do
+  case "$arg" in
+    --sans-setup) SANS_SETUP=1 ;;
+    *) err "Option inconnue : $arg (seule --sans-setup existe)."; exit 2 ;;
+  esac
+done
 
 # 1. macOS uniquement.
 [ "$(uname)" = "Darwin" ] || { err "Cockpit s'installe sur macOS uniquement."; exit 1; }
@@ -34,7 +43,8 @@ if [ -z "${COCKPIT_CLONE_URL:-}" ] && ! gh auth status >/dev/null 2>&1; then
   if [ -t 0 ]; then
     gh auth login
   else
-    err "GitHub n'est pas connecté et ce shell n'a pas de terminal : lance gh auth login puis relance cette commande."
+    err "GitHub n'est pas connecté et ce shell n'a pas de terminal. Lance cette commande (elle affiche un code et https://github.com/login/device), puis relance l'installation :"
+    echo "gh auth login --web --git-protocol https --hostname github.com"
     exit 1
   fi
 fi
@@ -57,4 +67,8 @@ fi
 # 7. Le retour arrière est annoncé avant de toucher à quoi que ce soit.
 ok "Cockpit est prêt. Si quelque chose se passe mal, cette commande remet ta machine comme avant :"
 echo "bash ~/.cockpit-backup/dernier/restaurer.sh"
+if [ "$SANS_SETUP" = 1 ]; then
+  ok "Cockpit est cloné. Étape suivante : ~/Cockpit/bin/cockpit setup --questions"
+  exit 0
+fi
 exec "$CIBLE/bin/cockpit" setup
