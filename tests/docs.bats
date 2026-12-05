@@ -274,3 +274,31 @@ MOTIFS
   grep -qF "Aucune pour l'instant" "$REPO/skills/cockpit/onboard.md"
   grep -qF '/cockpit ajoute' "$REPO/skills/cockpit/onboard.md"
 }
+
+# _blocs_sans_etat <fichier> : chaque bloc de code qui utilise $C ou $P les définit, chaque bloc
+# qui appelle jq, gh ou brew fixe le PATH. Hors blocs, aucun $C ni $P (le shell de l'agent ne
+# garde rien d'une commande à l'autre). Affiche les fautes.
+_blocs_sans_etat() {
+  awk '
+    function verifier() {
+      if (texte ~ /\$C([^A-Za-z_]|$)/ && texte !~ /(^|\n)[[:space:]]*C=/) print FILENAME ":" debut ": $C non défini dans le bloc"
+      if (texte ~ /\$P([^A-Za-z_]|$)/ && texte !~ /(^|\n)[[:space:]]*P=/) print FILENAME ":" debut ": $P non défini dans le bloc"
+      if (texte ~ /(^|[^A-Za-z_-])(jq|gh|brew) / && texte !~ /export PATH=/) print FILENAME ":" debut ": PATH absent"
+    }
+    /^[[:space:]]*(```|~~~)/ { if (bloc) verifier(); else { texte = ""; debut = FNR }; bloc = !bloc; next }
+    bloc { texte = texte "\n" $0; next }
+    /\$C([^A-Za-z_]|$)|\$P([^A-Za-z_]|$)/ { print FILENAME ":" FNR ": $C ou $P hors bloc" }
+  ' "$1"
+}
+
+@test "onboard.md et SKILL.md de cockpit : chaque commande se suffit" {
+  local out
+  out="$(_blocs_sans_etat "$REPO/skills/cockpit/onboard.md"; _blocs_sans_etat "$REPO/skills/cockpit/SKILL.md")"
+  [ -z "$out" ] || { printf '%s\n' "$out"; return 1; }
+}
+
+@test "le contrôle des commandes sans état repère les fautes" {
+  local f="$BATS_TEST_TMPDIR/t.md"
+  printf 'Lancer `"$C" link`.\n```bash\n"$C" link\njq . x\n```\n```bash\nexport PATH=/x\nC=~/c\n"$C" link\njq . x\n```\n' > "$f"
+  [ "$(_blocs_sans_etat "$f" | wc -l | tr -d ' ')" = 3 ]
+}

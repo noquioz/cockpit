@@ -173,9 +173,9 @@ Ce que demande chaque question :
 |---|---|---|
 | `profil` | `--profil nouveau` ou `cloner` | « Créer un profil » pour un premier Mac, « Cloner un profil existant » si Cockpit tourne déjà sur un autre Mac. |
 | `url_profil` | `--url-profil <url>` | Les dépôts probables trouvés (commande ci-dessous, au plus 3), plus « Créer un nouveau profil plutôt », qui revient à `--profil nouveau`. Rien trouvé : « Créer un nouveau profil plutôt » et « Je colle l'URL » (par « Autre »). |
-| `git_nom` | `--git-nom <nom>` | `defaut` en option recommandée, puis le nom du compte GitHub (`gh api user --jq '.name // .login'`), ou l'identifiant macOS (`id -un`) s'il est identique. |
-| `git_email` | `--git-email <adresse>` | L'adresse privée de GitHub (recommandée) et l'adresse publique du compte si elle existe (commandes ci-dessous). Sans adresse publique : l'adresse privée et « J'écris mon adresse » (par « Autre »). |
-| `nom` | `--nom <nom>` | `defaut` en option recommandée, puis le nom du compte GitHub (`gh api user --jq '.name // .login'`), ou l'identifiant macOS (`id -un`) s'il est identique. |
+| `git_nom` | `--git-nom <nom>` | `defaut` en option recommandée. Deuxième option, la première de cette liste qui diffère de `defaut` : le nom du compte GitHub (`gh api user --jq '.name // empty'`), son identifiant (`gh api user --jq .login`), l'identifiant macOS (`id -un`), le premier mot de `defaut`. Si aucune ne diffère : « Utilisateur Cockpit ». |
+| `git_email` | `--git-email <adresse>` | L'adresse privée de GitHub (recommandée), puis en deuxième option la première trouvée : l'adresse publique du compte GitHub, l'adresse du compte Apple de ce Mac, sinon l'adresse locale `<id -un>@<nom court du Mac>.local` (« commits non liés à ton compte GitHub »). Commandes ci-dessous. |
+| `nom` | `--nom <nom>` | `defaut` en option recommandée. Deuxième option, la première de cette liste qui diffère de `defaut` : le nom du compte GitHub (`gh api user --jq '.name // empty'`), son identifiant (`gh api user --jq .login`), l'identifiant macOS (`id -un`), le premier mot de `defaut`. Si aucune ne diffère : « Utilisateur Cockpit ». |
 | `depot_github` | `--depot-github oui` ou `non` | Garde la question telle quelle : elle dit ce qui sera créé sur GitHub (avant → après). La réponse vaut confirmation. |
 | `nom_depot` | `--nom-depot <nom>` | « Garder `cockpit-profil` (Recommandé) » et `cockpit`, le reste par « Autre ». Si le nom est déjà pris sur le compte, propose `cockpit-profil-2`. |
 | `fournisseur` | `--fournisseur proton`, `1password`, `bitwarden` ou `trousseau` | Les quatre options, la recommandée d'abord (elle dépend des apps du Mac). Le tableau ci-dessous aide à répondre à « lequel choisir ? ». |
@@ -186,13 +186,15 @@ Ce que demande chaque question :
 
 Profil cloné : `setup` ne demande pas l'identité git, que le profil réclamera à son premier commit. Si `git config --global user.email` est vide, pose toi-même les questions « Ton nom pour les commits git de ce Mac » et « Ton adresse e-mail pour les commits git » (mêmes propositions que `git_nom` et `git_email`), puis lance `git config --global user.name "<nom>"` et `git config --global user.email "<adresse>"` (sous Codex, avec l'accès complet).
 
-Pour trouver les valeurs à proposer à `url_profil` (dépôts de profil probables) et à `git_email` (adresse publique, puis adresse privée de GitHub) :
+Pour trouver les valeurs à proposer à `url_profil` (dépôts de profil probables) et à `git_email` (adresse publique et adresse privée de GitHub, adresse du compte Apple, adresse locale), une commande par ligne :
 
 ```bash
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 gh repo list --limit 100 --json name,url --jq '.[] | select(.name | test("cockpit")) | .url'
 gh api user --jq '.email // empty'
 gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"'
+defaults read MobileMeAccounts Accounts 2>/dev/null | awk -F'"' '/AccountID/ { print $2; exit }'
+echo "$(id -un)@$(scutil --get LocalHostName).local"
 ```
 
 Les gestionnaires, pour répondre aux questions de la personne :
@@ -221,8 +223,8 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 **Si ça échoue** :
 
-- Code 2 et `Réponse manquante : --<option>.` : rappelle `setup --questions` avec les mêmes réponses, pose la question qui sort, puis relance `setup`. Ça arrive après un clone (le contenu du profil n'est connu qu'une fois cloné) et dans le bac à sable de Codex, où `--questions` ne peut rien vérifier chez le gestionnaire.
-- Code 2 et `Connexion requise : lance cockpit connexion.` : rappelle `setup --questions`, qui donne la question `connexion`. Si `--questions` a tourné dans le bac à sable de Codex, lance directement `~/Cockpit/bin/cockpit connexion --fournisseur <valeur>` avec l'accès complet, puis relance `setup`.
+- Code 2 et `Réponse manquante : --<option>.` : rappelle `setup --questions` avec les mêmes réponses, pose la question qui sort, puis relance `setup`. Ça arrive surtout après un clone (le contenu du profil n'est connu qu'une fois cloné). Sous Codex, vérifie aussi que `--questions` avait l'accès complet : sans lui, il ne peut rien vérifier chez le gestionnaire.
+- Code 2 et `Connexion requise : lance cockpit connexion.` : rappelle `setup --questions` (sous Codex, avec l'accès complet), qui donne la question `connexion`. Fais la connexion, puis relance `setup`.
 - Après chaque `setup`, retire `--bws-jeton-fichier` de tes réponses : le fichier est lu puis effacé, et le jeton est déjà rangé.
 - Code 6 : tu es dans le bac à sable de Codex. Relance la même commande avec un accès complet.
 - Code 1 avec `Profil sans dépôt distant` dans `doctor` : la personne a répondu non au dépôt GitHub. Ce n'est pas bloquant et ce n'est pas une erreur : ne repose pas la question. Dis-lui seulement : « Ton profil reste sur ce Mac. Pour le sauvegarder plus tard, demande-moi de créer le dépôt. »
