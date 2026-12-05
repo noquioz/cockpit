@@ -260,16 +260,41 @@ provider_install() {
   say_ok "bws $BWS_VERSION installé (empreinte vérifiée)."
 }
 
+# _bws_token_file : sans clavier, jeton lu dans le fichier de --bws-jeton-fichier, effacé
+# aussitôt (même si le jeton est refusé ensuite). Code 2 si l'option, le fichier ou le jeton
+# manque. Le jeton est laissé dans _BWS_NEW_TOKEN, jamais affiché.
+_BWS_NEW_TOKEN=""
+_bws_token_file() {
+  local file
+  _BWS_NEW_TOKEN=""
+  file="$(setup_answer bws-jeton-fichier)" || return 2
+  if [ -f "$file" ]; then
+    _BWS_NEW_TOKEN="$(cat -- "$file" 2>/dev/null)" || _BWS_NEW_TOKEN=""
+    rm -f -- "$file"
+  fi
+  if [ -z "$_BWS_NEW_TOKEN" ]; then
+    say_err "Fichier du jeton absent ou vide : rien n'a été enregistré. Refais la saisie, puis relance avec --bws-jeton-fichier."
+    return 2
+  fi
+}
+
 # _bws_ask_token : lit le jeton d'accès sans écho (l'utilisateur le tape ou le colle dans
-# son propre terminal), le vérifie auprès de Bitwarden, puis le range dans le trousseau.
+# son propre terminal), ou sans clavier depuis le fichier de --bws-jeton-fichier, le vérifie
+# auprès de Bitwarden, puis le range dans le trousseau.
 # La liste des projets vue par le jeton est laissée dans _BWS_PROJECTS.
 _BWS_PROJECTS=""
 _bws_ask_token() {
   local agent token=""
   agent="$(agent_name)" || return 1
-  printf '%s' "Jeton d'accès du machine account (app web Bitwarden, Secrets Manager, Machine accounts, Access tokens). La saisie reste invisible : " >&2
-  IFS= read -rs token || true
-  printf '\n' >&2
+  if [ -n "${SETUP_AGENT:-}" ]; then
+    _bws_token_file || return 2
+    token="$_BWS_NEW_TOKEN"
+    _BWS_NEW_TOKEN=""
+  else
+    printf '%s' "Jeton d'accès du machine account (app web Bitwarden, Secrets Manager, Machine accounts, Access tokens). La saisie reste invisible : " >&2
+    IFS= read -rs token || true
+    printf '\n' >&2
+  fi
   case "$token" in
     "") say_err "Saisie vide : rien n'a été enregistré."; return 1 ;;
     *[\"\\[:space:]]*) say_err "Jeton au format inattendu : rien n'a été enregistré."; return 1 ;;
@@ -300,7 +325,8 @@ _bws_set_project() {
 }
 
 # _bws_choose_project : garde le projet du profil s'il est visible par le jeton, sinon
-# affiche la liste et lit le numéro choisi sur l'entrée standard.
+# affiche la liste et lit le numéro choisi sur l'entrée standard (sans clavier : un seul
+# projet est pris, sinon celui de --bws-projet).
 _bws_choose_project() {
   local current count choice="" id name
   current="$(provider_vault 2>/dev/null)" || current=""
@@ -314,13 +340,18 @@ _bws_choose_project() {
     say_err "Ce machine account n'a accès à aucun projet : donne-lui accès à un projet dans l'app web Bitwarden, puis relance \`cockpit setup\`."
     return 1
   fi
-  printf '%s\n' "Projets Bitwarden accessibles :" >&2
-  printf '%s' "$_BWS_PROJECTS" | jq -r 'to_entries[] | "  \(.key + 1)) \(.value.name // "sans nom") (\(.value.id))"' >&2
-  printf '%s' "Numéro du projet de Cockpit : " >&2
-  IFS= read -r choice || choice=""
-  case "$choice" in
-    ""|*[!0-9]*) choice=0 ;;
-  esac
+  if [ -n "${SETUP_AGENT:-}" ]; then
+    _bws_agent_project "$count" || return
+    choice="$_BWS_CHOICE"
+  else
+    printf '%s\n' "Projets Bitwarden accessibles :" >&2
+    printf '%s' "$_BWS_PROJECTS" | jq -r 'to_entries[] | "  \(.key + 1)) \(.value.name // "sans nom") (\(.value.id))"' >&2
+    printf '%s' "Numéro du projet de Cockpit : " >&2
+    IFS= read -r choice || choice=""
+    case "$choice" in
+      ""|*[!0-9]*) choice=0 ;;
+    esac
+  fi
   if [ "$choice" -lt 1 ] || [ "$choice" -gt "$count" ]; then
     say_err "Choix invalide : provider.vault n'a pas été modifié."
     return 1
@@ -331,6 +362,43 @@ _bws_choose_project() {
   _bws_set_project "$id" || return 1
   PROVIDER_VAULT="$id"
   say_ok "Projet Bitwarden « $name » ($id) écrit dans provider.vault."
+}
+
+# _bws_agent_project <nombre de projets> : sans clavier, numéro du projet dans _BWS_CHOICE.
+# Un seul projet : il est pris. Sinon celui de --bws-projet, code 2 s'il manque ou est inconnu.
+_BWS_CHOICE=0
+_bws_agent_project() {
+  local id n
+  _BWS_CHOICE=0
+  if [ "$1" -eq 1 ]; then
+    _BWS_CHOICE=1
+    return 0
+  fi
+  id="$(setup_answer bws-projet)" || return 2
+  n="$(printf '%s' "$_BWS_PROJECTS" | jq --arg id "$id" '[.[].id] | index($id) // -1')"
+  if [ "$n" -lt 0 ]; then
+    say_err "Projet Bitwarden inconnu pour ce jeton : $id. provider.vault n'a pas été modifié."
+    return 2
+  fi
+  _BWS_CHOICE=$((n + 1))
+}
+
+# _bws_agent_setup : sans clavier, jeton neuf du fichier de --bws-jeton-fichier, sinon jeton
+# déjà rangé s'il est accepté (relance après le choix du projet), puis projet.
+_bws_agent_setup() {
+  if _setup_has bws-jeton-fichier; then
+    _bws_ask_token || return
+  elif keychain_has "$BWS_KEYCHAIN_SERVICE" "$(agent_name)" && provider_session 2>/dev/null \
+      && _BWS_PROJECTS="$(_bws project list --output json </dev/null 2>/dev/null)" \
+      && printf '%s' "$_BWS_PROJECTS" | jq -e 'type == "array"' >/dev/null 2>&1; then
+    say_ok "Jeton du machine account $(agent_name) repris du trousseau."
+  else
+    _BWS_TOKEN=""
+    _BWS_PROJECTS=""
+    say_err "Réponse manquante : --bws-jeton-fichier."
+    return 2
+  fi
+  _bws_choose_project
 }
 
 provider_setup() {
@@ -345,6 +413,10 @@ provider_setup() {
     return 0
   fi
   _BWS_TOKEN=""
+  if [ -n "${SETUP_AGENT:-}" ]; then
+    _bws_agent_setup
+    return
+  fi
   printf '%s\n' "Crée un machine account « $agent » dans l'app web Bitwarden (Secrets Manager), donne-lui accès en lecture au projet de Cockpit, puis crée-lui un jeton d'accès." >&2
   _bws_ask_token || return 1
   _bws_choose_project

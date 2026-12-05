@@ -63,6 +63,7 @@ En ligne de commande (`~/Cockpit/bin/cockpit help` pour tout voir) :
 | `~/Cockpit/bin/cockpit secret <élément> --file <fichier>` | Range un secret reçu par la saisie sécurisée |
 | `~/Cockpit/bin/cockpit renew` | Renouvelle le jeton de l'identité de ce Mac |
 | `~/Cockpit/bin/cockpit setup` | Installe ou répare Cockpit sur ce Mac |
+| `~/Cockpit/bin/cockpit connexion` | Te connecte à ton gestionnaire de secrets, lien à valider dans le navigateur |
 
 Le moteur puis ton profil se mettent à jour seuls toutes les heures, en avance rapide uniquement. Tes changements vivent dans ton profil, ceux du moteur t'arrivent donc sans conflit.
 

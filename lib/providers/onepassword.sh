@@ -198,6 +198,11 @@ provider_install() {
 
 _op_ensure_personal_session() {
   _op_perso whoami >/dev/null 2>&1 </dev/null && return 0
+  # Sans clavier (setup piloté par un agent) : jamais d'attente, l'agent lance cockpit connexion.
+  if [ -n "${SETUP_AGENT:-}" ]; then
+    say_err "Connexion requise : lance cockpit connexion."
+    return 2
+  fi
   say_err "Session 1Password personnelle absente : active l'intégration avec l'app (1Password, Réglages, Développeur, Intégrer avec 1Password CLI) ou lance \`op signin\`, puis relance la commande."
   return 3
 }
@@ -238,12 +243,17 @@ _op_ask_write() {
 # _op_create_sa <coffre> [renew] : crée le service account de ce Mac et range son jeton dans
 # le trousseau, sans l'afficher. Avec renew, les droits actuels sont proposés par défaut.
 _op_create_sa() {
-  local vault="$1" mode="${2:-}" agent perms="read_items" token current=""
+  local vault="$1" mode="${2:-}" agent perms="read_items" token current="" answer
   agent="$(agent_name)" || return 1
   [ "$mode" != renew ] || current="$(_op_current_perms)"
-  if _op_ask_write "$current" "$mode"; then
+  if [ -n "${SETUP_AGENT:-}" ]; then
+    # Sans clavier : réponse donnée par --op-ecriture (oui ou non), code 2 si elle manque.
+    answer="$(setup_answer op-ecriture)" || return 2
+    [ "$answer" != oui ] || perms="read_items,write_items"
+  elif _op_ask_write "$current" "$mode"; then
     perms="read_items,write_items"
-  else
+  fi
+  if [ "$perms" = read_items ]; then
     say_ok "Lecture seule : les nouveaux secrets se saisiront dans l'app 1Password."
   fi
   token="$(_op_perso service-account create "$agent" --vault "$vault:$perms" \
@@ -276,6 +286,10 @@ provider_setup() {
     return 0
   fi
   _OP_TOKEN=""
+  # Sans clavier : la réponse sur l'écriture est vérifiée avant toute création.
+  if [ -n "${SETUP_AGENT:-}" ]; then
+    setup_answer op-ecriture >/dev/null || return 2
+  fi
   _op_ensure_personal_session || return
   if ! _op_perso vault get "$vault" >/dev/null 2>&1 </dev/null; then
     _op_perso vault create "$vault" >/dev/null </dev/null \

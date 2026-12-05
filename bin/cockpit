@@ -21,6 +21,11 @@ Usage : cockpit <commande>
   sync     Publie le profil : cockpit sync "<message>"
            Publie le moteur : cockpit sync --moteur "<message>"
   setup    Installe Cockpit sur ce Mac (crée ou clone le profil au premier lancement)
+           setup --questions [réponses] : prochaine question en JSON, lecture seule (agents)
+           setup <réponses> : sans clavier, réponses --profil, --url-profil, --nom, --git-nom,
+           --git-email, --fournisseur, --depot-github, --nom-depot, --op-ecriture,
+           --bws-jeton-fichier, --bws-projet (ou --sans-questions). Réponse manquante : code 2
+  connexion Connecte ce Mac au gestionnaire de secrets du profil (lien à valider dans le navigateur)
   renew    Renouvelle le jeton machine du fournisseur de secrets
   discover Inventorie en lecture seule les outils, apps et MCP déjà utilisés (JSON)
   backup   Prend un instantané de ce que Cockpit modifie : cockpit backup [--motif <motif>] [--garder]
