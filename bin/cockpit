@@ -32,7 +32,8 @@ Usage : cockpit <commande>
   restore  Revient au dernier instantané : cockpit restore [--liste | <instantané>] [--oui]
            Si cockpit est cassé : bash ~/.cockpit-backup/dernier/restaurer.sh
   uninstall Retire Cockpit de ce Mac, réversible : cockpit uninstall [--oui]
-  secret   Range un secret saisi : cockpit secret <élément> --file <fichier> [--field <champ>] [--replace]
+  secret   Range un secret saisi : cockpit secret <élément> (--file <fichier> | --dialogue [--titre <texte>] [--lien <url>]) [--field <champ>] [--replace]
+           --dialogue ouvre une fenêtre macOS à champ masqué (--vers-fichier <fichier> : écrit la valeur au lieu de la ranger)
   help     Affiche cette aide
 USAGE
 }
