@@ -402,10 +402,13 @@ done
   || echec "agent : question inattendue : $INTERDIT"
 if [ "$FINI" -eq 1 ] && [ "$TOURS" -le 8 ]; then ok "agent : --questions rend fini en $TOURS tour(s), au plus 8"; else echec "agent : pas de fini en $TOURS tour(s)"; fi
 
-journal agent-setup "$COCKPIT_A" setup ${REP[@]+"${REP[@]}"} < /dev/null
-# Sans dépôt distant : une seule ligne rouge attendue, code 1.
+# Comme la doc de l'agent : toujours --sans-questions, même sans autre réponse.
+journal agent-setup "$COCKPIT_A" setup ${REP[@]+"${REP[@]}"} --sans-questions < /dev/null
+# Sans dépôt distant : une seule ligne rouge attendue, code 1. Pas de « tape /cockpit onboard »
+# (l'agent enchaîne lui-même).
 if [ "$RC" -eq 1 ] && [ "$(grep -c '^❌' "$JOURNAL/agent-setup.log")" -eq 1 ] \
-  && contient agent-setup "Profil sans dépôt distant"; then
+  && contient agent-setup "Profil sans dépôt distant" \
+  && ! contient agent-setup "/cockpit onboard"; then
   ok "agent : setup sans clavier, seule ligne rouge le dépôt distant"
 else
   echec "agent : setup sans clavier (code $RC)"; montre agent-setup

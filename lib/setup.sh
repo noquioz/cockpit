@@ -344,9 +344,9 @@ cmd_setup() {
   rc=$?
   set -e
   # Dernière ligne, après le message de l'instantané, seulement si l'installation est allée
-  # jusqu'au doctor.
-  case "$rc" in
-    0|"$SETUP_DOCTOR_RED")
+  # jusqu'au doctor, et seulement au clavier : sans clavier, l'agent enchaîne lui-même.
+  case "$SETUP_AGENT:$rc" in
+    :0|":$SETUP_DOCTOR_RED")
       printf '\n%s\n' "Ouvre ton agent et tape /cockpit onboard : Cockpit y détecte tes outils et te recommande des intégrations." ;;
   esac
   [ "$rc" -ne "$SETUP_DOCTOR_RED" ] || rc=1

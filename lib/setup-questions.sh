@@ -22,14 +22,15 @@ _sq_emit() {
 
 _sq_fini() { jq -cn '{fini: true}'; }
 
-# _sq_connexion <libellé du fournisseur> <enregistré> : la personne valide une connexion dans
-# son navigateur. Fournisseur pas encore enregistré dans le profil : la commande le reçoit en
-# option (--fournisseur, réponse déjà donnée).
+# _sq_connexion <libellé du fournisseur> <enregistré> <où valider> : la personne valide une
+# connexion (lien dans le navigateur pour Proton Pass, app pour 1Password). La commande installe
+# aussi le CLI s'il manque. Fournisseur pas encore enregistré dans le profil : la commande le
+# reçoit en option (--fournisseur, réponse déjà donnée).
 _sq_connexion() {
   local cmd
   cmd="$(_setup_engine)/bin/cockpit connexion"
   [ -n "$2" ] || cmd="$cmd --fournisseur $SETUP_A_FOURNISSEUR"
-  jq -cn --arg q "Connexion à $1 : valide dans ton navigateur" --arg c "$cmd" \
+  jq -cn --arg q "Connexion à $1 : $3" --arg c "$cmd" \
     '{id: "connexion", type: "connexion", question: $q, commande: $c, option: null}'
 }
 
@@ -134,18 +135,20 @@ _sq_onepassword() {
       oui
     return
   fi
-  if _sq_probes && command -v op >/dev/null 2>&1 && ! _op_perso whoami >/dev/null 2>&1 </dev/null; then
-    _sq_connexion 1Password "$1"
+  # CLI absent (Mac neuf) : cockpit connexion l'installe, puis demande la connexion.
+  if _sq_probes && { ! command -v op >/dev/null 2>&1 || ! _op_perso whoami >/dev/null 2>&1 </dev/null; }; then
+    _sq_connexion 1Password "$1" "valide dans l'app 1Password (Touch ID ou mot de passe)"
     return
   fi
   _sq_fini
 }
 
-# _sq_proton <enregistré> : connexion personnelle (setup renouvelle l'agent à chaque passage).
+# _sq_proton <enregistré> : CLI et connexion personnelle (setup renouvelle l'agent à chaque passage).
 _sq_proton() {
   _sq_provider_lib proton
-  if _sq_probes && command -v pass-cli >/dev/null 2>&1 && ! _pass_perso info >/dev/null 2>&1 </dev/null; then
-    _sq_connexion "Proton Pass" "$1"
+  # CLI absent (Mac neuf) : cockpit connexion l'installe, puis affiche le lien.
+  if _sq_probes && { ! command -v pass-cli >/dev/null 2>&1 || ! _pass_perso info >/dev/null 2>&1 </dev/null; }; then
+    _sq_connexion "Proton Pass" "$1" "ouvre le lien affiché et valide dans ton navigateur"
     return
   fi
   _sq_fini

@@ -144,6 +144,15 @@ anciennes_sauvegardes() {
   done
 }
 
+@test "cockpit help : descriptions et suites de lignes alignées sur une seule colonne" {
+  local cols suites
+  run "$COCKPIT" help
+  cols="$(printf '%s\n' "$output" | awk '/^  [a-z]+ / { match($0, /^  [a-z]+ +/); print RLENGTH }' | sort -u)"
+  suites="$(printf '%s\n' "$output" | awk '/^   +[^ ]/ { match($0, /^ +/); print RLENGTH }' | sort -u)"
+  [ "$(printf '%s\n' "$cols" | wc -l | tr -d ' ')" = 1 ] || { echo "colonnes : $cols"; return 1; }
+  [ "$suites" = "$cols" ] || { echo "suites : $suites, colonne : $cols"; return 1; }
+}
+
 @test "commande inconnue : aide et code 2" {
   run "$COCKPIT" nexiste-pas
   [ "$status" -eq 2 ]
