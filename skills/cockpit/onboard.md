@@ -7,9 +7,14 @@ C="$HOME/Cockpit/bin/cockpit"
 P="$HOME/Cockpit/profile"
 ```
 
-Prérequis : `"$C" setup` a été lancé (profil présent, fournisseur de secrets choisi). Sinon, demander à l'utilisateur de le lancer dans son terminal, puis reprendre ici.
+Prérequis : `"$C" setup` a été lancé (profil présent, fournisseur de secrets choisi). Sinon, le mener d'abord soi-même, sans Terminal, en suivant l'étape 5 de `~/Cockpit/docs/installation.md` (`"$C" setup --questions`), puis reprendre ici. Ce fichier se suit aussi juste après l'installation, dans la même conversation : l'utilisateur n'a pas à taper `/cockpit onboard`.
 
-Règle constante : lecture libre. Toute écriture (profil, configuration d'un outil, coffre, dépôt distant) se fait seulement après avoir montré l'effet à l'utilisateur (avant → après) et reçu sa confirmation explicite, une par écriture ou par lot clairement annoncé.
+Règles constantes :
+
+- Lecture libre. Toute écriture (profil, configuration d'un outil, coffre, dépôt distant) se fait seulement après avoir montré l'effet à l'utilisateur (avant → après) et reçu sa confirmation explicite, une par écriture ou par lot clairement annoncé.
+- Chaque question et chaque confirmation passent par l'outil de questions de l'interface (`AskUserQuestion` ou équivalent) : 2 à 4 options, la recommandée en premier avec « (Recommandé) », au plus 4 questions par appel, seulement des questions indépendantes. Sans outil de question : une question par message, options numérotées, la recommandée en premier. L'effet avant → après se lit dans la question elle-même, et la réponse vaut confirmation.
+- Chaque jeton passe par la saisie sécurisée de l'interface si elle en a une, sinon par la fenêtre macOS de `"$C" secret <élément> --dialogue --titre "<texte>" --lien <page du jeton>` (procédure du skill `secrets`). Jamais de jeton dans la conversation.
+- Agent dans un bac à sable (code 6) : lancer `cockpit`, `with-secrets` et les CLI du gestionnaire avec un accès complet.
 
 ## 0. Reprendre les instructions existantes
 
@@ -25,8 +30,8 @@ Beaucoup d'utilisateurs ont déjà des instructions globales (`~/.claude/CLAUDE.
    - **secret** : seulement le signaler (fichier et numéro de ligne) et prévoir de remplacer la ligne par un renvoi au skill `secrets`. Le ranger au coffre se fait à l'étape 4, après confirmation,
    - **contradiction** entre fichiers (Claude et Codex) : présenter les deux versions, l'utilisateur tranche.
    Règle absolue : quand `secret_probable` vaut `true`, ne jamais citer, résumer ni afficher les lignes suspectes, ni dans la conversation ni ailleurs. Les désigner uniquement par fichier et numéro de ligne.
-3. Montrer le résultat avant → après et attendre la confirmation. Avant toute écriture, prendre un instantané : `cockpit backup --motif onboard` (soit `"$C" backup --motif onboard`).
-4. Écrire les fichiers du profil confirmés. Pour chaque secret signalé : ouvrir la saisie sécurisée de l'outil (procédure du skill `secrets`), ranger la valeur avec `"$C" secret`, remplacer la ligne par le renvoi au skill `secrets`, et conseiller de révoquer le jeton, puisqu'il a été écrit en clair. Puis noter les copies traitées dans `instructions_reprises` de `$P/cockpit.json` (chemins des sauvegardes de `discover` avec `sauvegarde: true`, les copies au contenu identique sont couvertes automatiquement) :
+3. Montrer le résultat avant → après et le faire confirmer par une question (« Appliquer cette répartition ? » : « Oui, tout appliquer (Recommandé) », « Je veux changer quelque chose », « Pas maintenant »). Avant toute écriture, prendre un instantané : `cockpit backup --motif onboard` (soit `"$C" backup --motif onboard`).
+4. Écrire les fichiers du profil confirmés. Pour chaque secret signalé : ouvrir la saisie sécurisée de l'interface, ou `"$C" secret <élément> --dialogue` sans elle (procédure du skill `secrets`), ranger la valeur, remplacer la ligne par le renvoi au skill `secrets`, et conseiller de révoquer le jeton, puisqu'il a été écrit en clair. Puis noter les copies traitées dans `instructions_reprises` de `$P/cockpit.json` (chemins des sauvegardes de `discover` avec `sauvegarde: true`, les copies au contenu identique sont couvertes automatiquement) :
    ```bash
    f="$P/cockpit.json"
    jq --arg p "<chemin de la sauvegarde>" '.instructions_reprises |= ((. // []) + [$p] | unique)' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
@@ -52,23 +57,31 @@ Ne rien recommander sans signal détecté. Ne jamais afficher le contenu des con
 
 ## 2. Choisir
 
-Demander quelles recommandations appliquer. Ne rien faire sans réponse explicite. L'utilisateur peut tout refuser.
+Après le tableau, une question à cases à cocher : « Quelles intégrations brancher ? ». Avec `AskUserQuestion`, `multiSelect: true`, une option par recommandation (libellé = le service, description = pourquoi et ce qu'il faudra fournir, par exemple un jeton). Le texte de la question dit l'effet : ajout des skills cochés à `skills` de `$P/cockpit.json` et liens pour les deux agents. Au plus 4 options par question : au-delà, plusieurs questions dans le même appel (« Intégrations recommandées (1/2) », « (2/2) »), les plus pertinentes d'abord. Sans outil de question : la liste numérotée, et l'utilisateur répond par les numéros (« 1, 3 » ou « aucune »).
+
+Ne rien faire sans réponse explicite. L'utilisateur peut tout refuser. Les cases cochées valent confirmation pour activer ces skills (étape 3.1). Chaque jeton reste demandé à part.
 
 ## 3. Brancher chaque skill accepté
 
 Pour chaque skill, dans l'ordre :
 
-1. **Activer** : montrer la ligne `skills` de `$P/cockpit.json` avant → après, puis, sur confirmation, ajouter le nom :
+1. **Activer** : la ligne `skills` de `$P/cockpit.json` avant → après a été montrée avec la question de l'étape 2. Ajouter le nom :
    ```bash
    f="$P/cockpit.json"
    jq --arg s "<skill>" '.skills |= ((. // []) + [$s] | unique)' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
    ```
-2. **Réglages** : lire `~/Cockpit/catalog/<skill>/SKILL.md` pour les réglages non secrets lus par `cockpit_setting <service> <clé>` (URL d'instance…). Demander chaque valeur à l'utilisateur et l'écrire dans `services.<skill>` de `$P/cockpit.json`, après confirmation.
+2. **Réglages** : lire `~/Cockpit/catalog/<skill>/SKILL.md` pour les réglages non secrets lus par `cockpit_setting <service> <clé>` (URL d'instance…). Demander chaque valeur par une question (valeur probable en option, le reste par « Autre ») et l'écrire dans `services.<skill>` de `$P/cockpit.json`. La question montre l'effet, la réponse vaut confirmation.
 3. **Noms des variables** : relever dans ce même `SKILL.md` les noms exacts des variables attendues par les scripts (ils figurent aussi dans `secrets` de l'entrée de l'index). Exemples : `NOTION_API_TOKEN`, `SUPABASE_ACCESS_TOKEN`, `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET`. Service à plusieurs comptes : une variable par compte, `<SERVICE>_TOKEN_<COMPTE>` (compte en majuscules, tirets en `_`), demander la liste des comptes à l'utilisateur. Ne jamais inventer un nom : un nom différent de celui du skill laisse le script sans accès.
-4. **Secrets** : pour chaque variable, ouvrir directement le champ de saisie sécurisée de l'interface (procédure du skill `secrets`, avec le lien de la page du service où se crée le jeton), puis ranger le fichier reçu :
-   ```bash
-   "$C" secret <skill>-<compte> --file <fichier> [--field <champ>]
-   ```
+4. **Secrets** : une saisie par jeton, ouverte directement, sans la proposer d'abord, avec le lien de la page du service où se crée le jeton et les droits à cocher (procédure du skill `secrets`).
+   - Interface avec saisie sécurisée : l'ouvrir (`url` = page du jeton), puis ranger le fichier reçu :
+     ```bash
+     "$C" secret <skill>-<compte> --file <fichier> [--field <champ>]
+     ```
+   - Sans saisie sécurisée : la fenêtre macOS de `--dialogue` range la valeur elle-même. Elle attend la saisie : la lancer en arrière-plan ou avec un long délai, et dire à l'utilisateur qu'une fenêtre vient de s'ouvrir.
+     ```bash
+     "$C" secret <skill>-<compte> --dialogue --titre "Jeton <service> (droits : …)" --lien <page du jeton> [--field <champ>]
+     ```
+     Code 1 et `Saisie annulée` : demander s'il veut réessayer ou passer ce skill.
    Jamais de secret collé dans la conversation, jamais de valeur affichée. Si l'écriture est refusée (identité en lecture seule, Bitwarden), l'utilisateur crée l'élément dans l'app de son fournisseur, comme le décrit le skill `secrets`.
 5. **Références** : écrire `$P/secrets/<skill>.env`, une ligne par variable, rien d'autre que des références :
    ```
@@ -82,14 +95,14 @@ Pour chaque skill, dans l'ordre :
    ```
    En cas d'échec, lire le code de sortie (table du skill `secrets`), corriger, relancer. Un skill dont le test échoue n'est pas déclaré branché.
 
-Pour une entrée `type: cli`, proposer la commande d'installation ou de connexion et la laisser lancer à l'utilisateur dans son terminal si elle est interactive. Pour une entrée `type: mcp`, montrer l'ajout à `$P/mcp/servers.json` (avec `secrets_service` s'il faut un secret, jamais de jeton en clair), puis `"$C" link` après confirmation.
+Pour une entrée `type: cli`, proposer la commande d'installation ou de connexion par une question. Une connexion par le navigateur (par exemple `gh auth login --web --git-protocol https --hostname github.com`) se lance en arrière-plan : montrer le lien (et le code), ouvrir la page avec `open`, attendre la fin. Seule une commande qui exige vraiment un clavier est laissée à l'utilisateur dans son terminal. Pour une entrée `type: mcp`, montrer l'ajout à `$P/mcp/servers.json` (avec `secrets_service` s'il faut un secret, jamais de jeton en clair), puis `"$C" link` après confirmation.
 
 ## 4. Retirer les MCP remplacés
 
 Seulement une fois le skill qui le remplace branché et son `test.sh` réussi :
 
 1. Indiquer le fichier de configuration d'origine (`~/.claude.json`, `~/.claude/settings.json` ou `~/.codex/config.toml`) et le nom du MCP, sans afficher ses `env`, `headers` ni arguments.
-2. Proposer le retrait et attendre la confirmation.
+2. Proposer le retrait par une question et attendre la réponse.
 3. Sauvegarder d'abord le fichier, sur la convention de `cockpit link` (copie, l'original reste en place) :
    ```bash
    d="$HOME/.cockpit-backup/$(date +%Y%m%d-%H%M%S)"
@@ -104,6 +117,6 @@ Pour un service utilisé (app, MCP, CLI) sans entrée dans l'index, proposer `/c
 
 ## 6. Publier le profil
 
-Montrer `git -C "$P" status --short`, proposer un message (`feat(onboard): <skills branchés>`), puis, sur confirmation, `"$C" sync "<message>"`. Si le profil n'a pas de dépôt distant, le signaler : `cockpit doctor` reste rouge tant qu'il n'est pas sauvegardé.
+Montrer `git -C "$P" status --short`, proposer un message (`feat(onboard): <skills branchés>`), puis, sur confirmation, `"$C" sync "<message>"`. Si le profil n'a pas de dépôt distant, le signaler (`cockpit doctor` reste rouge tant qu'il n'est pas sauvegardé) et proposer de le créer par une question qui montre l'effet (avant : profil seulement sur ce Mac, après : dépôt privé `cockpit-profil` sur GitHub). Sur oui : `gh repo create cockpit-profil --private --source "$P" --push`.
 
-Terminer par `"$C" doctor` et un résumé : skills branchés (test réussi), recommandations refusées ou reportées, MCP retirés et chemin de leur sauvegarde.
+Terminer par `"$C" doctor` et un résumé : skills branchés (test réussi), recommandations refusées ou reportées, MCP retirés et chemin de leur sauvegarde, et en une phrase comment revenir en arrière (`"$C" restore`, ou `bash ~/.cockpit-backup/dernier/restaurer.sh` si Cockpit ne marche plus).

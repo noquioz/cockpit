@@ -4,26 +4,26 @@ Merci de tester Cockpit. Ce guide dit quoi installer, quoi tester en priorité e
 
 ## Prérequis
 
-- Un Mac sous macOS, avec [Homebrew](https://brew.sh).
-- `gh` connecté à ton compte GitHub (`gh auth login`).
-- Claude Code ou Codex, ou les deux.
+- Un Mac sous macOS. Homebrew et la connexion à GitHub sont faits par l'installation s'ils manquent.
+- Un compte GitHub.
+- Claude Code, Codex ou T3 Code, ou plusieurs.
 - Un gestionnaire de secrets parmi Proton Pass, 1Password et Bitwarden Secrets Manager, ou le trousseau macOS pour commencer sans rien créer ailleurs.
 
 ## Installer
 
-Suis [docs/installation.md](docs/installation.md), seul ou en le donnant à ton agent :
+Le plus simple, et ce qu'on veut tester d'abord : colle ce message à ton agent, puis laisse-le faire.
 
 ```text
 Installe Cockpit en suivant https://github.com/noquioz/cockpit/blob/main/docs/installation.md
 ```
 
-En une commande, après avoir lu [install.sh](install.sh) :
+Sans agent, en une commande dans le Terminal, après avoir lu [install.sh](install.sh) :
 
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/noquioz/cockpit/main/install.sh)"
 ```
 
-Puis ouvre ton agent et tape `/cockpit onboard`.
+Après le script, ouvre ton agent et tape `/cockpit onboard`. Par l'agent, l'onboarding suit l'installation tout seul.
 
 Avant de commencer, note la commande de retour arrière. Elle remet ta machine comme avant, même si Cockpit ne marche plus :
 
@@ -33,12 +33,21 @@ bash ~/.cockpit-backup/dernier/restaurer.sh
 
 ## Quoi tester en priorité
 
-1. **1Password et Bitwarden**. Ils ne sont vérifiés que par des CLI factices dans les tests. Un `setup`, un `cockpit doctor` vert, un `cockpit secret` (1Password) et un `test.sh` qui passe par `with-secrets` sont les retours les plus utiles.
-2. **La recommandation de l'onboarding**. `/cockpit onboard` lance `cockpit discover` et te propose des skills d'après tes apps, CLI et MCP. Dis-nous ce qu'il a raté ou proposé à tort.
-3. **La reprise de tes instructions**. Si tu avais déjà un `~/.claude/CLAUDE.md` ou un `~/.codex/AGENTS.md`, vérifie que rien ne s'est perdu et que la répartition proposée tient la route.
-4. **Un service hors catalogue**. Demande à ton agent `/cockpit ajoute <service>` pour un service que tu utilises. Le skill doit être créé dans ton profil et son `test.sh` doit passer.
-5. **Un deuxième Mac**. Clone ton profil sur un autre Mac (étape 8 du guide d'installation), puis vérifie qu'un `cockpit sync` sur l'un arrive sur l'autre après `cockpit pull`.
-6. **Le retour arrière**. `cockpit restore` après n'importe quelle étape doit remettre exactement l'état d'avant.
+1. **L'installation par l'agent, dans chaque interface**. Colle le message ci-dessus dans Claude Code, dans Codex et dans T3 Code (sur des Macs ou des essais différents). Vérifie que :
+   - toutes les questions arrivent dans la conversation, en choix à cliquer ou en champ à remplir, avec une option « (Recommandé) »,
+   - aucune question n'est posée dans le Terminal et l'agent ne te demande jamais de l'ouvrir (seule exception : installer Homebrew hors T3 Code),
+   - la question du dépôt GitHub dit ce qui sera créé avant que rien ne le soit,
+   - la connexion à GitHub (un code et un lien) et à Proton Pass ou 1Password (un lien) se valident dans le navigateur, sans rien taper ailleurs,
+   - l'onboarding enchaîne seul, sans que tu tapes `/cockpit onboard`, et les intégrations se choisissent par cases à cocher,
+   - le premier `doctor` est vert (ou seulement « Profil sans dépôt distant » si tu as refusé le dépôt).
+   Dis-nous chaque fois où tu as hésité ou attendu sans savoir pourquoi.
+2. **La fenêtre de saisie `--dialogue`** (Claude Code et Codex). Pour chaque jeton, une fenêtre macOS à champ masqué s'ouvre, avec un bouton « Ouvrir la page ». Vérifie que la valeur n'apparaît jamais dans la conversation, qu'« Annuler » n'enregistre rien, et que le skill branché passe son test. Pour l'essayer seule : `~/Cockpit/bin/cockpit secret --dialogue --vers-fichier "$(mktemp -d)/essai" --lien https://example.com` (la valeur va dans un fichier temporaire, rien n'est rangé dans ton coffre). Dans T3 Code, c'est la saisie sécurisée de T3 Code qui s'ouvre à la place.
+3. **1Password et Bitwarden**. Ils ne sont vérifiés que par des CLI factices dans les tests. Un `setup`, un `cockpit doctor` vert, un `cockpit secret` (1Password) et un `test.sh` qui passe par `with-secrets` sont les retours les plus utiles.
+4. **La recommandation de l'onboarding**. `/cockpit onboard` lance `cockpit discover` et te propose des skills d'après tes apps, CLI et MCP. Dis-nous ce qu'il a raté ou proposé à tort.
+5. **La reprise de tes instructions**. Si tu avais déjà un `~/.claude/CLAUDE.md` ou un `~/.codex/AGENTS.md`, vérifie que rien ne s'est perdu et que la répartition proposée tient la route.
+6. **Un service hors catalogue**. Demande à ton agent `/cockpit ajoute <service>` pour un service que tu utilises. Le skill doit être créé dans ton profil et son `test.sh` doit passer.
+7. **Un deuxième Mac**. Clone ton profil sur un autre Mac (étape 10 du guide d'installation), puis vérifie qu'un `cockpit sync` sur l'un arrive sur l'autre après `cockpit pull`.
+8. **Le retour arrière**. `cockpit restore` après n'importe quelle étape doit remettre exactement l'état d'avant.
 
 ## Essai sans toucher à ton installation
 
