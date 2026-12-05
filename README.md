@@ -4,19 +4,19 @@ Cockpit donne à Claude Code et à Codex les mêmes skills, les mêmes instructi
 
 ## Installer
 
-Dans ton terminal :
+Le plus simple : demande à ton agent (Claude Code ou Codex) :
+
+```text
+Installe Cockpit en suivant https://github.com/noquioz/cockpit/blob/main/docs/installation.md
+```
+
+Ou lance le script toi-même dans ton terminal :
 
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/noquioz/cockpit/main/install.sh)"
 ```
 
 Le script est court, lis-le avant si tu veux : [install.sh](install.sh) vérifie macOS et Homebrew, installe `git` et `gh` s'ils manquent, clone le moteur dans `~/Cockpit` et lance `cockpit setup`. Rien d'autre.
-
-Ou demande à ton agent :
-
-```text
-Installe Cockpit en suivant https://github.com/noquioz/cockpit/blob/main/docs/installation.md
-```
 
 Le [guide d'installation](docs/installation.md) détaille chaque étape : choix du gestionnaire, installation, onboarding, deuxième Mac, sauvegarde, mise à jour, désinstallation. Une fois installé, ouvre ton agent et tape `/cockpit onboard` : Cockpit détecte tes outils, reprend tes anciennes instructions et te recommande des intégrations.
 
