@@ -16,7 +16,7 @@ Ou lance le script toi-même dans ton terminal :
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/noquioz/cockpit/main/install.sh)"
 ```
 
-Le script est court, lis-le avant si tu veux : [install.sh](install.sh) vérifie macOS et Homebrew, installe `git` et `gh` s'ils manquent, clone le moteur dans `~/Cockpit` et lance `cockpit setup`. Rien d'autre.
+Le script est court, lis-le avant si tu veux : [install.sh](install.sh) vérifie macOS et Homebrew, installe `git`, `gh` et `jq` s'ils manquent, clone le moteur dans `~/Cockpit` et lance `cockpit setup`. Rien d'autre.
 
 Le [guide d'installation](docs/installation.md) détaille chaque étape : choix du gestionnaire, installation, onboarding, deuxième Mac, sauvegarde, mise à jour, désinstallation. Une fois installé, ouvre ton agent et tape `/cockpit onboard` : Cockpit détecte tes outils, reprend tes anciennes instructions et te recommande des intégrations.
 

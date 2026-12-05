@@ -14,7 +14,7 @@ Dans ce guide, `cockpit` désigne `~/Cockpit/bin/cockpit`. Les commandes l'écri
 
 ## 1. Vérifier les prérequis
 
-Il faut macOS, Homebrew, une identité git, et Claude Code ou Codex. `git` et `gh` sont installés par Cockpit s'ils manquent.
+Il faut macOS, Homebrew, une identité git, et Claude Code ou Codex. `git`, `gh` et `jq` sont installés par Cockpit s'ils manquent.
 
 ```bash
 sw_vers -productVersion
@@ -80,7 +80,7 @@ gh auth status
 
 ## 4. Installer Cockpit
 
-Lis d'abord le script, il est court : [install.sh](../install.sh). Il vérifie macOS et Homebrew, installe `git` et `gh` s'ils manquent, te connecte à GitHub si besoin, clone le moteur dans `~/Cockpit`, puis lance `cockpit setup`.
+Lis d'abord le script, il est court : [install.sh](../install.sh). Il vérifie macOS et Homebrew, installe `git`, `gh` et `jq` s'ils manquent, te connecte à GitHub si besoin, clone le moteur dans `~/Cockpit`, puis lance `cockpit setup`.
 
 > **À toi de jouer** : lance cette commande dans ton terminal, pas dans l'agent. Elle pose des questions.
 

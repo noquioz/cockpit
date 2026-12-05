@@ -62,6 +62,24 @@ lancer() { run /bin/bash "$REPO/install.sh" < /dev/null; }
   grep -qx "brew install gh" "$STUB_LOG"
 }
 
+@test "installe jq s'il manque (lu par cockpit setup --questions), pas s'il est là" {
+  # macOS récent fournit /usr/bin/jq : PATH système recopié sans jq.
+  local sys="$BATS_TEST_TMPDIR/sys" f
+  mkdir -p "$sys"
+  for f in /usr/bin/* /bin/*; do
+    [ "$(basename "$f")" = jq ] || [ -e "$sys/$(basename "$f")" ] || ln -s "$f" "$sys/$(basename "$f")"
+  done
+  export PATH="$STUBS:$sys"
+  lancer
+  [ "$status" -eq 0 ]
+  grep -qx "brew install jq" "$STUB_LOG"
+  : > "$STUB_LOG"
+  stub jq 'exit 0'
+  lancer
+  [ "$status" -eq 0 ]
+  ! grep -q "brew install jq" "$STUB_LOG" || false
+}
+
 @test "gh non connecté sans terminal : message et code 1, pas de gh auth login" {
   unset COCKPIT_CLONE_URL
   GH_AUTH=1 lancer

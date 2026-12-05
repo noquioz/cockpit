@@ -261,13 +261,23 @@ provider_install() {
 }
 
 # _bws_token_file : sans clavier, jeton lu dans le fichier de --bws-jeton-fichier, effacé
-# aussitôt (même si le jeton est refusé ensuite). Code 2 si l'option, le fichier ou le jeton
-# manque. Le jeton est laissé dans _BWS_NEW_TOKEN, jamais affiché.
+# aussitôt (même si le jeton est refusé ensuite). Seul un fichier ordinaire de l'utilisateur
+# est lu et effacé : un lien symbolique ou le fichier d'un autre reste intact. Code 2 si
+# l'option, le fichier ou le jeton manque, ou si le fichier est refusé. Le jeton est laissé
+# dans _BWS_NEW_TOKEN, jamais affiché.
 _BWS_NEW_TOKEN=""
 _bws_token_file() {
   local file
   _BWS_NEW_TOKEN=""
   file="$(setup_answer bws-jeton-fichier)" || return 2
+  if [ -L "$file" ]; then
+    say_err "Fichier du jeton refusé (lien symbolique) : $file n'a pas été lu ni effacé. Passe le fichier lui-même."
+    return 2
+  fi
+  if [ -e "$file" ] && { [ ! -f "$file" ] || [ ! -O "$file" ]; }; then
+    say_err "Fichier du jeton refusé (pas un fichier ordinaire dont tu es propriétaire) : $file n'a pas été lu ni effacé."
+    return 2
+  fi
   if [ -f "$file" ]; then
     _BWS_NEW_TOKEN="$(cat -- "$file" 2>/dev/null)" || _BWS_NEW_TOKEN=""
     rm -f -- "$file"
