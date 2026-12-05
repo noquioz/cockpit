@@ -89,6 +89,8 @@ _SPAWN_GOT=""
 _provider_relay() {
   if [ -n "$_SPAWN_PID" ]; then
     _SPAWN_GOT=1
+    # Enfants directs d'abord : pass-cli run meurt sans relayer le signal à sa commande.
+    pkill -"$1" -P "$_SPAWN_PID" 2>/dev/null || true
     kill -"$1" "$_SPAWN_PID" 2>/dev/null || true
   else
     _SPAWN_SIG="$1"

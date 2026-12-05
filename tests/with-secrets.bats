@@ -19,7 +19,10 @@ case "$1" in
          exit "${STUB_LOGIN_STATUS:-0}" ;;
   run)   cp "$3" "$BATS_TEST_TMPDIR/env-recu"
          [ -z "${STUB_RUN_STATUS:-}" ] || exit "$STUB_RUN_STATUS"
-         shift 4; exec "$@" ;;
+         shift 4
+         # Comme le vrai pass-cli : la commande tourne comme enfant, sans relais des signaux.
+         [ -z "${STUB_RUN_NOEXEC:-}" ] || { "$@" & wait $!; exit $?; }
+         exec "$@" ;;
 esac'
   stub security '
 [ "${STUB_NO_TOKEN:-}" = 1 ] && exit 44
@@ -219,6 +222,22 @@ case "$1" in info) [ -e "$BATS_TEST_TMPDIR/ouverte" ] ;; *) exit 0 ;; esac'
   for _ in $(seq 1 20); do kill -0 "$child" 2>/dev/null || { gone=1; break; }; sleep 0.1; done
   [ "$gone" -eq 1 ] || { kill -9 "$child"; false; }
   [ "$rc" -eq 143 ]
+  [ -z "$(ls -A "$RUN_DIR")" ]
+}
+
+@test "SIGTERM à with-secrets atteint la commande même si pass-cli ne relaie pas" {
+  export STUB_RUN_NOEXEC=1
+  "$WS" demo -- sh -c 'echo $$ > "$BATS_TEST_TMPDIR/enfant"; exec sleep 30' 3>&- &
+  ws=$!
+  for _ in $(seq 1 50); do [ -s "$BATS_TEST_TMPDIR/enfant" ] && break; sleep 0.1; done
+  child="$(cat "$BATS_TEST_TMPDIR/enfant")"
+  kill -0 "$child"
+  kill -TERM "$ws"
+  rc=0; wait "$ws" || rc=$?
+  gone=0
+  for _ in $(seq 1 20); do kill -0 "$child" 2>/dev/null || { gone=1; break; }; sleep 0.1; done
+  [ "$gone" -eq 1 ] || { kill -9 "$child"; false; }
+  [ "$rc" -ne 0 ]
   [ -z "$(ls -A "$RUN_DIR")" ]
 }
 
