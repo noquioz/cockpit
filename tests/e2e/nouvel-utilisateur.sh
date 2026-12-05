@@ -82,6 +82,9 @@ nettoyer() {
   if [ -f "$KC" ]; then
     HOME="$H" security delete-keychain "$KC" >/dev/null 2>&1 || true
   fi
+  if [ -n "${KC2:-}" ] && [ -f "$KC2" ]; then
+    HOME="$H" security delete-keychain "$KC2" >/dev/null 2>&1 || true
+  fi
   case "$ESSAI" in
     */cockpit-e2e.*) chmod -R u+w "$ESSAI" 2>/dev/null || true; rm -rf "${ESSAI:?}" ;;
   esac
@@ -330,6 +333,118 @@ profil_intact() {
 }
 verifie "uninstall : profil intact" profil_intact
 
+# 9b. Passage « agent » : second HOME temporaire, install.sh --sans-setup puis boucle
+# `cockpit setup --questions`, sans aucune lecture au clavier (entrée /dev/null partout).
+HOME_PRINCIPAL="$H"
+H2="$ESSAI/home agent"
+KC2="$H2/agent.keychain-db"
+mkdir -p "$H2" "$ESSAI/apps-vides" "$ESSAI/factices-agent"
+export HOME="$H2" COCKPIT_KEYCHAIN="$KC2" COCKPIT_APPS_DIRS="$ESSAI/apps-vides"
+cd "$HOME"
+ATTENDU2="$ESSAI/attendu-dialogue"
+printf 'dialogue-e2e-%s%s' "$$" "$RANDOM" > "$ATTENDU2"
+# osascript factice : la fenêtre « saisie » rend T<valeur> (jamais le vrai osascript).
+printf '#!/bin/sh\nprintf "T%%s" "$(cat "%s")"\n' "$ATTENDU2" > "$ESSAI/factices-agent/osascript"
+chmod +x "$ESSAI/factices-agent/osascript"
+PATH_AVANT_AGENT="$PATH"
+export PATH="$ESSAI/factices-agent:$PATH"
+git config --global user.name personne-test
+git config --global user.email personne-test@example.invalid
+git config --global init.defaultBranch main
+security create-keychain -p e2e "$KC2" || stop "trousseau agent impossible à créer"
+security unlock-keychain -p e2e "$KC2" || stop "trousseau agent verrouillé"
+security set-keychain-settings "$KC2" || stop "réglage du trousseau agent impossible"
+
+journal agent-install env COCKPIT_CLONE_URL="$ESSAI/moteur.git" bash "$ESSAI/install.sh" --sans-setup < /dev/null
+if [ "$RC" -eq 0 ] && [ -x "$HOME/Cockpit/bin/cockpit" ] && contient agent-install "Étape suivante" \
+  && [ ! -e "$HOME/Cockpit/profile" ]; then
+  ok "agent : install.sh --sans-setup clone sans lancer setup"
+else
+  echec "agent : install.sh --sans-setup (code $RC)"; montre agent-install
+fi
+
+COCKPIT_A="$HOME/Cockpit/bin/cockpit"
+REP=()
+NOM_REPONDU=""
+TOURS=0
+FINI=0
+JSON_OK=1
+INTERDIT=""
+while [ "$TOURS" -lt 8 ]; do
+  TOURS=$((TOURS + 1))
+  RC=0
+  "$COCKPIT_A" setup --questions ${REP[@]+"${REP[@]}"} < /dev/null > "$JOURNAL/agent-q$TOURS.json" 2> "$JOURNAL/agent-q$TOURS.err" || RC=$?
+  if [ "$RC" -ne 0 ] || ! jq -e . "$JOURNAL/agent-q$TOURS.json" >/dev/null 2>&1; then
+    JSON_OK=0
+    break
+  fi
+  if jq -e '.fini == true' "$JOURNAL/agent-q$TOURS.json" >/dev/null; then FINI=1; break; fi
+  Q_TYPE="$(jq -r '.type' "$JOURNAL/agent-q$TOURS.json")"
+  Q_OPT="$(jq -r '.option // empty' "$JOURNAL/agent-q$TOURS.json")"
+  Q_ID="$(jq -r '.id' "$JOURNAL/agent-q$TOURS.json")"
+  case "$Q_TYPE" in
+    choix)
+      if [ "$Q_ID" = depot_github ]; then
+        Q_VAL=non
+      else
+        Q_VAL="$(jq -r '([.options[] | select(.recommande == true)] + .options)[0].valeur' "$JOURNAL/agent-q$TOURS.json")"
+      fi ;;
+    texte) Q_VAL="$(jq -r '.defaut // empty' "$JOURNAL/agent-q$TOURS.json")" ;;
+    *) INTERDIT="$Q_ID ($Q_TYPE)"; break ;;
+  esac
+  [ -n "$Q_OPT" ] && [ -n "$Q_VAL" ] || { INTERDIT="$Q_ID sans option ou sans valeur"; break; }
+  [ "$Q_ID" != nom ] || NOM_REPONDU="$Q_VAL"
+  REP+=("$Q_OPT" "$Q_VAL")
+done
+[ "$JSON_OK" -eq 1 ] && ok "agent : chaque sortie de --questions est un JSON valide" \
+  || { echec "agent : sortie de --questions invalide au tour $TOURS (code $RC)"; montre "agent-q$TOURS.json" 2>/dev/null || true; }
+[ -z "$INTERDIT" ] && ok "agent : aucune question de type connexion ou secret" \
+  || echec "agent : question inattendue : $INTERDIT"
+if [ "$FINI" -eq 1 ] && [ "$TOURS" -le 8 ]; then ok "agent : --questions rend fini en $TOURS tour(s), au plus 8"; else echec "agent : pas de fini en $TOURS tour(s)"; fi
+
+journal agent-setup "$COCKPIT_A" setup ${REP[@]+"${REP[@]}"} < /dev/null
+# Sans dépôt distant : une seule ligne rouge attendue, code 1.
+if [ "$RC" -eq 1 ] && [ "$(grep -c '^❌' "$JOURNAL/agent-setup.log")" -eq 1 ] \
+  && contient agent-setup "Profil sans dépôt distant"; then
+  ok "agent : setup sans clavier, seule ligne rouge le dépôt distant"
+else
+  echec "agent : setup sans clavier (code $RC)"; montre agent-setup
+fi
+PROFIL_A="$HOME/Cockpit/profile"
+profil_agent() {
+  [ -n "$NOM_REPONDU" ] \
+    && [ "$(jq -r '.owner.name' "$PROFIL_A/cockpit.json")" = "$NOM_REPONDU" ] \
+    && [ "$(jq -r '.provider.type' "$PROFIL_A/cockpit.json")" = keychain ]
+}
+verifie "agent : profil créé au nom répondu, fournisseur keychain" profil_agent
+journal agent-doctor "$COCKPIT_A" doctor < /dev/null
+if [ "$RC" -eq 1 ] && [ "$(grep -c '^❌' "$JOURNAL/agent-doctor.log")" -eq 1 ] \
+  && contient agent-doctor "Profil sans dépôt distant"; then
+  ok "agent : doctor, seule ligne rouge le dépôt distant"
+else
+  echec "agent : doctor (code $RC)"; montre agent-doctor
+fi
+
+journal agent-dialogue "$COCKPIT_A" secret essai-dialogue --dialogue < /dev/null
+dialogue_rangee() {
+  # Le fournisseur trousseau garde la valeur encodée en base64.
+  [ "$(security find-generic-password -s cockpit-secret -a essai-dialogue/token -w "$KC2" 2>/dev/null | base64 -D)" = "$(cat "$ATTENDU2")" ]
+}
+if [ "$RC" -eq 0 ] && dialogue_rangee; then ok "agent : secret --dialogue (osascript factice) rangé dans le trousseau d'essai"; else echec "agent : secret --dialogue (code $RC)"; montre agent-dialogue; fi
+sans_valeur_agent() {
+  ! cat "$JOURNAL"/* | grep -qF -f "$ATTENDU2" \
+    && ! grep -rqF -f "$ATTENDU2" "$HOME/.cockpit-backup" "$PROFIL_A" 2>/dev/null
+}
+verifie "agent : la valeur saisie n'apparaît dans aucune sortie, aucun profil ni instantané" sans_valeur_agent
+
+# Retour au HOME principal.
+HOME="$HOME_PRINCIPAL"
+export HOME
+export COCKPIT_KEYCHAIN="$KC"
+unset COCKPIT_APPS_DIRS
+export PATH="$PATH_AVANT_AGENT"
+cd "$HOME"
+
 # Aucune trace de la valeur d'essai, et aucun appel aux commandes factices qui écrivent.
 sans_valeur() {
   ! cat "$JOURNAL"/* | grep -qF -f "$ATTENDU" \
@@ -337,8 +452,8 @@ sans_valeur() {
     && ! grep -rqF -f "$ATTENDU" "$HOME/.cockpit-backup" "$PROFIL"
 }
 verifie "la valeur d'essai n'apparaît dans aucune sortie, aucun dépôt ni instantané" sans_valeur
-# Seules lectures permises : brew list (discover) et gh auth status (discover).
-sans_installation() { ! grep -vE '^(brew list( |$)|gh auth status$)' "$APPELS" | grep -qE '^(brew|gh) '; }
+# Seules lectures permises : brew list, gh auth status (discover), gh config get (--questions).
+sans_installation() { ! grep -vE '^(brew list( |$)|gh auth status$|gh config get )' "$APPELS" | grep -qE '^(brew|gh) '; }
 verifie "brew et gh : lectures seulement (rien d'installé ni créé)" sans_installation
 if [ -s "$APPELS" ]; then
   printf '        appels factices : %s\n' "$(sort -u "$APPELS" | tr '\n' ';' | sed 's/;$//; s/;/ ; /g')"
