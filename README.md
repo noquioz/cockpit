@@ -22,9 +22,9 @@ Le [guide d'installation](docs/installation.md) détaille chaque étape : choix 
 
 ### Prérequis
 
-- macOS et [Homebrew](https://brew.sh).
+- macOS. [Homebrew](https://brew.sh) est installé par l'agent s'il manque (avec le script, installe-le d'abord).
 - Un compte GitHub (`gh` est installé et connecté par l'installation si besoin).
-- Claude Code ou Codex.
+- Claude Code, Codex ou T3 Code.
 - Un gestionnaire de secrets : Proton Pass ou 1Password pour plusieurs Macs, le trousseau macOS pour un essai rapide.
 
 ## Ce que fait Cockpit

@@ -44,7 +44,7 @@ if [ -z "${COCKPIT_CLONE_URL:-}" ] && ! gh auth status >/dev/null 2>&1; then
     gh auth login
   else
     err "GitHub n'est pas connecté et ce shell n'a pas de terminal. Lance cette commande (elle affiche un code et https://github.com/login/device), puis relance l'installation :"
-    echo "gh auth login --web --git-protocol https --hostname github.com"
+    echo "gh auth login --web --clipboard --git-protocol https --hostname github.com"
     exit 1
   fi
 fi
