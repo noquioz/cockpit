@@ -302,3 +302,46 @@ _blocs_sans_etat() {
   printf 'Lancer `"$C" link`.\n```bash\n"$C" link\njq . x\n```\n```bash\nexport PATH=/x\nC=~/c\n"$C" link\njq . x\n```\n' > "$f"
   [ "$(_blocs_sans_etat "$f" | wc -l | tr -d ' ')" = 3 ]
 }
+
+@test "1Password : validation dans l'app, jamais présentée comme un lien dans le navigateur" {
+  local f="$REPO/docs/installation.md"
+  ! grep -qF '1Password (un lien)' "$REPO/TESTEURS.md" || false
+  ! grep -qF 'Proton Pass ou 1Password, tu valides une connexion dans le navigateur' "$f" || false
+  ! grep -qF '**Connexion dans le navigateur** (GitHub, Proton Pass, 1Password)' "$f" || false
+  grep -qF "1Password n'affiche pas de lien" "$f"
+  grep -qF "dans l'app 1Password" "$REPO/TESTEURS.md"
+  ! grep -qF 'lien à valider dans le navigateur |' "$REPO/README.md" || false
+}
+
+@test "installation.md et SKILL.md : setup lancé avec --sans-questions, jamais en mode Terminal" {
+  grep -qE '^~/Cockpit/bin/cockpit setup .*--sans-questions$' "$REPO/docs/installation.md"
+  grep -qF '{"fini":true}` dès le premier appel' "$REPO/docs/installation.md"
+  grep -qF -- 'setup --sans-questions <réponses>' "$REPO/skills/cockpit/SKILL.md"
+}
+
+@test "installation.md : CLI du gestionnaire absent, la question connexion l'installe" {
+  grep -qF "installe d'abord son CLI s'il manque" "$REPO/docs/installation.md"
+}
+
+@test "installation.md : restaurer.sh dit ce qu'il remet et ce qui reste" {
+  local f="$REPO/docs/installation.md" p
+  ! grep -qF 'que tout se défait avec' "$f" || false
+  for p in "n'existe qu'après le premier" 'Homebrew' 'gh' 'dépôt GitHub' 'configuration git globale' 'identité de ce Mac chez le gestionnaire'; do
+    sed -n '/^\*\*Ton\.\*\*/p' "$f" | grep -qF -- "$p" || { echo "absent de la règle Ton : $p"; return 1; }
+  done
+}
+
+@test "installation.md : la désinstallation se demande par l'interface, puis uninstall --oui" {
+  local f="$REPO/docs/installation.md"
+  sed -n '/^## 13\. Désinstaller/,/^## Sans agent/p' "$f" > "$BATS_TEST_TMPDIR/etape13"
+  grep -qF "outil de questions" "$BATS_TEST_TMPDIR/etape13"
+  grep -qF '~/Cockpit/bin/cockpit uninstall --oui' "$BATS_TEST_TMPDIR/etape13"
+}
+
+@test "onboard.md : un réglage reporté laisse le skill désactivé" {
+  local f="$REPO/skills/cockpit/onboard.md" reglages activer
+  reglages="$(grep -n '^[0-9]\. \*\*Réglages\*\*' "$f" | cut -d: -f1)"
+  activer="$(grep -n '^[0-9]\. \*\*Activer\*\*' "$f" | cut -d: -f1)"
+  [ -n "$reglages" ] && [ -n "$activer" ] && [ "$reglages" -lt "$activer" ]
+  grep -qF "n'est pas activé" "$f"
+}

@@ -57,19 +57,19 @@ Ne rien recommander sans signal détecté. Ne jamais afficher le contenu des con
 
 Après le tableau, une question à cases à cocher : « Quelles intégrations brancher ? ». Avec `AskUserQuestion`, `multiSelect: true`, une option par recommandation (libellé = le service, description = pourquoi et ce qu'il faudra fournir, par exemple un jeton). Le texte de la question dit l'effet : ajout des skills cochés à `skills` de `~/Cockpit/profile/cockpit.json` et liens pour les deux agents. De 2 à 4 options par question (l'outil refuse une seule option) : au-delà de 4, plusieurs questions dans le même appel (« Intégrations recommandées (1/2) », « (2/2) »), les plus pertinentes d'abord, réparties sans laisser une question à une seule option (5 donne 3 + 2, pas 4 + 1). Une seule recommandation : ses deux options sont le service et « Aucune pour l'instant ». Aucune recommandation : pas de question, le dire en une phrase et proposer `/cockpit ajoute <service>` pour plus tard (section 5). Sans outil de question : la liste numérotée, et l'utilisateur répond par les numéros (« 1, 3 » ou « aucune »).
 
-Ne rien faire sans réponse explicite. L'utilisateur peut tout refuser. Les cases cochées valent confirmation pour activer ces skills (étape 3.1). Chaque jeton reste demandé à part.
+Ne rien faire sans réponse explicite. L'utilisateur peut tout refuser. Les cases cochées valent confirmation pour activer ces skills (étape 3.2). Chaque jeton reste demandé à part.
 
 ## 3. Brancher chaque skill accepté
 
 Pour chaque skill, dans l'ordre :
 
-1. **Activer** : la ligne `skills` de `~/Cockpit/profile/cockpit.json` avant → après a été montrée avec la question de l'étape 2. Ajouter le nom :
+1. **Réglages** : avant d'activer quoi que ce soit, lire `~/Cockpit/catalog/<skill>/SKILL.md` pour les réglages non secrets lus par `cockpit_setting <service> <clé>` (URL d'instance…). Demander chaque valeur par une question à deux options au moins : la valeur probable (recommandée) et une deuxième valeur réelle (la valeur d'exemple de la documentation du service, ou « Je la donnerai plus tard »), le reste par « Autre ». Puis l'écrire dans `services.<skill>` de `~/Cockpit/profile/cockpit.json`. La question montre l'effet, la réponse vaut confirmation. « Je la donnerai plus tard » reporte ce skill : il n'est pas activé (sans son réglage, il s'arrêterait avec le code 7), passer au suivant et le citer comme reporté dans le résumé final.
+2. **Activer** : la ligne `skills` de `~/Cockpit/profile/cockpit.json` avant → après a été montrée avec la question de l'étape 2. Ajouter le nom, seulement une fois ses réglages écrits :
    ```bash
    export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
    f="$HOME/Cockpit/profile/cockpit.json"
    jq --arg s "<skill>" '.skills |= ((. // []) + [$s] | unique)' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
    ```
-2. **Réglages** : lire `~/Cockpit/catalog/<skill>/SKILL.md` pour les réglages non secrets lus par `cockpit_setting <service> <clé>` (URL d'instance…). Demander chaque valeur par une question à deux options au moins : la valeur probable (recommandée) et une deuxième valeur réelle (la valeur d'exemple de la documentation du service, ou « Je la donnerai plus tard », qui reporte ce skill), le reste par « Autre ». Puis l'écrire dans `services.<skill>` de `~/Cockpit/profile/cockpit.json`. La question montre l'effet, la réponse vaut confirmation.
 3. **Noms des variables** : relever dans ce même `SKILL.md` les noms exacts des variables attendues par les scripts (ils figurent aussi dans `secrets` de l'entrée de l'index). Exemples : `NOTION_API_TOKEN`, `SUPABASE_ACCESS_TOKEN`, `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET`. Service à plusieurs comptes : une variable par compte, `<SERVICE>_TOKEN_<COMPTE>` (compte en majuscules, tirets en `_`), demander la liste des comptes à l'utilisateur. Ne jamais inventer un nom : un nom différent de celui du skill laisse le script sans accès.
 4. **Secrets** : une saisie par jeton, ouverte directement, sans la proposer d'abord, avec le lien de la page du service où se crée le jeton et les droits à cocher (procédure du skill `secrets`).
    - Interface avec saisie sécurisée : l'ouvrir (`url` = page du jeton), puis ranger le fichier reçu :
