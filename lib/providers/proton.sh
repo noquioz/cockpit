@@ -241,6 +241,11 @@ _pass_perso() { (unset PROTON_PASS_SESSION_DIR PROTON_PASS_PERSONAL_ACCESS_TOKEN
 
 _ensure_personal_session() {
   _pass_perso info >/dev/null 2>&1 && return 0
+  # Sans clavier (setup piloté par un agent) : jamais d'attente, l'agent lance cockpit connexion.
+  if [ -n "${SETUP_AGENT:-}" ]; then
+    say_err "Connexion requise : lance cockpit connexion."
+    return 2
+  fi
   say_warn "Connexion à ton compte Proton : ouvre le lien affiché et valide dans le navigateur."
   _pass_perso login
 }
@@ -269,7 +274,11 @@ provider_setup() {
   require_unsandboxed || return 6
   agent="$(agent_name)" || return 1
   vault="$(provider_vault)" || return
-  _ensure_personal_session
+  if [ -n "${SETUP_AGENT:-}" ]; then
+    _ensure_personal_session || return
+  else
+    _ensure_personal_session
+  fi
   vaults="$(_pass_perso vault list --output human)" || { say_err "Liste des coffres Proton impossible."; return 1; }
   if ! _proton_has_vault "$vault" "$vaults"; then
     _pass_perso vault create --name "$vault" >/dev/null
