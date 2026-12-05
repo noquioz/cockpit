@@ -1,0 +1,5 @@
+{
+  "name": "cockpit-n8n-cli",
+  "private": true,
+  "dependencies": { "@n8n/cli": "0.28.0" }
+}

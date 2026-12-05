@@ -1,0 +1,239 @@
+#!/usr/bin/env bats
+# Contenu publié : documentation, guide des testeurs, modèle d'issue, liste de publication.
+load helpers
+
+DOCS="README.md TESTEURS.md docs/installation.md docs/architecture.md docs/depannage.md .github/ISSUE_TEMPLATE/retour-testeur.md"
+
+# _prose <fichier> : lignes hors blocs de code (``` ou ~~~) et sans les codes en ligne (`…`),
+# préfixées par « fichier:ligne: ».
+_prose() {
+  awk '
+    /^[[:space:]]*(```|~~~)/ { bloc = !bloc; next }
+    bloc { next }
+    { l = $0; gsub(/`[^`]*`/, "", l); print FILENAME ":" FNR ": " l }
+  ' "$1"
+}
+
+@test "les fichiers publiés de documentation existent" {
+  for f in $DOCS LICENSE; do
+    [ -s "$REPO/$f" ] || { echo "manquant : $f"; return 1; }
+  done
+  [ -x "$REPO/tools/fichiers-publies.sh" ]
+}
+
+@test "la migration de l'ancien Cockpit est retirée" {
+  [ ! -e "$REPO/tools/migrer-profil.sh" ]
+  [ ! -e "$REPO/tests/migration.bats" ]
+}
+
+@test "LICENSE : MIT, contributeurs de Cockpit, 2026" {
+  grep -q '^MIT License' "$REPO/LICENSE"
+  grep -q 'Copyright (c) 2026 Les contributeurs de Cockpit' "$REPO/LICENSE"
+}
+
+@test "README : commande d'installation, phrase pour l'agent et liens" {
+  local r="$REPO/README.md"
+  grep -qF 'bash -c "$(curl -fsSL https://raw.githubusercontent.com/noquioz/cockpit/main/install.sh)"' "$r"
+  grep -qF 'Installe Cockpit en suivant https://github.com/noquioz/cockpit/blob/main/docs/installation.md' "$r"
+  grep -qF '](TESTEURS.md)' "$r"
+  grep -qF '](docs/installation.md)' "$r"
+  grep -qF '](docs/architecture.md)' "$r"
+  grep -qF '](docs/depannage.md)' "$r"
+  grep -qF 'install.sh' "$r"
+}
+
+@test "chaque commande de cockpit help est citée dans docs/installation.md ou README.md" {
+  local cmds cmd missing=""
+  cmds="$("$COCKPIT" help | awk '/^  [a-z]+ / { print $1 }')"
+  [ "$(printf '%s\n' "$cmds" | wc -l)" -ge 10 ]
+  for cmd in $cmds "pull --reprendre" "restore --liste" "doctor --secrets"; do
+    grep -qF "cockpit $cmd" "$REPO/docs/installation.md" "$REPO/README.md" || missing="$missing [$cmd]"
+  done
+  [ -z "$missing" ] || { echo "non cité :$missing"; return 1; }
+}
+
+@test "cockpit help cite backup, restore, uninstall et pull --reprendre" {
+  run "$COCKPIT" help
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"  backup "* ]]
+  [[ "$output" == *"  restore "* ]]
+  [[ "$output" == *"  uninstall "* ]]
+  [[ "$output" == *"pull --reprendre"* ]]
+}
+
+@test "docs/installation.md : étapes numérotées, commandes, résultats, échecs et moments humains" {
+  local f="$REPO/docs/installation.md" n
+  n="$(grep -cE '^## [0-9]+\. ' "$f")"
+  [ "$n" -ge 8 ]
+  [ "$(grep -c 'Résultat attendu' "$f")" -ge "$n" ]
+  [ "$(grep -c 'Si ça échoue' "$f")" -ge "$n" ]
+  grep -q 'À toi de jouer' "$f"
+  grep -q 'saisie sécurisée' "$f"
+  for p in 'Proton Pass' 1Password 'Bitwarden' 'Trousseau macOS' 'restaurer.sh' 'cockpit pull --reprendre'; do
+    grep -qF "$p" "$f" || { echo "absent : $p"; return 1; }
+  done
+}
+
+@test "docs/depannage.md : codes 2 à 7 et restaurer.sh" {
+  local f="$REPO/docs/depannage.md" n
+  for n in 2 3 4 5 6 7; do
+    grep -qE "^\| *$n *\|" "$f" || { echo "code $n absent"; return 1; }
+  done
+  grep -qF 'bash ~/.cockpit-backup/dernier/restaurer.sh' "$f"
+}
+
+@test "docs/depannage.md : chaque ligne rouge de doctor est expliquée" {
+  local f="$REPO/docs/depannage.md" p missing=""
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    grep -qF -- "$p" "$f" || missing="$missing [$p]"
+  done <<'MOTIFS'
+Liens manquants ou incorrects
+Tâche launchd ch.cockpit.pull absente
+dernière synchronisation en échec
+Profil hors de git
+Profil sans dépôt distant
+des commits ne sont pas poussés depuis plus de 7 jours
+Données personnelles dans le moteur
+Neutralité du moteur non vérifiable
+Moteur : secret probable en clair
+Profil : secret probable en clair
+Profil absent ou fournisseur non choisi
+profile/cockpit.json est illisible
+jq absent
+Fournisseur inconnu
+Profil introuvable
+n'est pas un JSON valide
+Version de profil inconnue
+Aucun fournisseur de secrets choisi
+Nom de skill invalide
+Skill activé absent du catalogue
+présent à la fois dans le catalogue et dans profile/skills/
+pass-cli absent
+op absent
+bws absent
+Réglage provider.vault absent
+Session de l'agent
+Session du service account
+Session du machine account
+inaccessible pour
+Éléments Proton de même nom
+Éléments 1Password de même nom
+Secrets de même clé dans le projet
+Commande security introuvable
+Trousseau verrouillé
+bac à sable de Codex
+MOTIFS
+  [ -z "$missing" ] || { echo "non expliqué :$missing"; return 1; }
+}
+
+@test "TESTEURS.md : essai isolé, trousseau d'essai et modèle d'issue" {
+  local f="$REPO/TESTEURS.md"
+  for p in COCKPIT_SKIP_LAUNCHD COCKPIT_KEYCHAIN 'security create-keychain' 'security delete-keychain' \
+    'retour-testeur.md' 'cockpit doctor' '/cockpit onboard' '/cockpit ajoute'; do
+    grep -qF -- "$p" "$f" || { echo "absent : $p"; return 1; }
+  done
+}
+
+@test "TESTEURS.md : la ligne rouge attendue à la fin de setup, avant le dépôt local" {
+  grep -qF 'Profil sans dépôt distant' "$REPO/TESTEURS.md"
+}
+
+@test "architecture.md : l'essai réel en HOME isolé est cité" {
+  grep -qF 'bash tests/e2e/nouvel-utilisateur.sh' "$REPO/docs/architecture.md"
+  [ -x "$REPO/tests/e2e/nouvel-utilisateur.sh" ]
+}
+
+@test "modèle d'issue : front matter et champs de la spec" {
+  local f="$REPO/.github/ISSUE_TEMPLATE/retour-testeur.md"
+  [ "$(head -n 1 "$f")" = "---" ]
+  for k in name about title labels; do
+    sed -n '2,/^---$/p' "$f" | grep -q "^$k:" || { echo "clé absente : $k"; return 1; }
+  done
+  for p in 'macOS' 'Fournisseur' 'Agent' 'Étape' 'Commande' 'cockpit doctor' 'attendu' 'valeur de secret'; do
+    grep -qF -- "$p" "$f" || { echo "champ absent : $p"; return 1; }
+  done
+}
+
+@test "tools/fichiers-publies.sh exclut docs/superpowers et .superpowers" {
+  run "$REPO/tools/fichiers-publies.sh"
+  [ "$status" -eq 0 ]
+  printf '%s\n' "$output" | grep -qx 'README.md'
+  printf '%s\n' "$output" | grep -qx 'install.sh'
+  ! printf '%s\n' "$output" | grep -qE '^(docs/superpowers|\.superpowers)/' || false
+}
+
+@test "tools/fichiers-publies.sh marche depuis un autre dossier" {
+  cd "$BATS_TEST_TMPDIR"
+  run "$REPO/tools/fichiers-publies.sh"
+  [ "$status" -eq 0 ]
+  printf '%s\n' "$output" | grep -qx 'bin/cockpit'
+}
+
+@test "aucun .md publié n'a de point-virgule dans sa prose (hors code)" {
+  local f hits="" list
+  list="$("$REPO/tools/fichiers-publies.sh")"
+  printf '%s\n' "$list" | grep -qx 'skills/cockpit/onboard.md'
+  for f in $( (printf '%s\n' "$list" | grep '\.md$'; printf '%s\n' $DOCS) | sort -u); do
+    [ -f "$REPO/$f" ] || { echo "absent : $f"; return 1; }
+    hits="$hits$(cd "$REPO" && _prose "$f" | grep ';' || true)"
+  done
+  [ -z "$hits" ] || { printf '%s\n' "$hits"; return 1; }
+}
+
+@test "le contrôle du point-virgule ignore les blocs et le code en ligne" {
+  local f="$BATS_TEST_TMPDIR/t.md"
+  printf 'Texte `a; b` propre.\n```bash\ncd x; ls\n```\n' > "$f"
+  [ -z "$(_prose "$f" | grep ';' || true)" ]
+  printf 'Texte ; fautif.\n' > "$f"
+  [ -n "$(_prose "$f" | grep ';' || true)" ]
+}
+
+@test "la documentation n'a ni tiret long ni donnée personnelle" {
+  local f
+  for f in $DOCS; do
+    [ -f "$REPO/$f" ]
+    ! _prose "$REPO/$f" | grep -E '—|–' || false
+    assert_no_personal_data "$REPO/$f"
+  done
+  assert_no_personal_data "$REPO/LICENSE"
+}
+
+@test "dates au format suisse dans la documentation" {
+  local f
+  for f in $DOCS; do
+    [ -f "$REPO/$f" ]
+    ! _prose "$REPO/$f" | grep -E '20[0-9]{2}-[01][0-9]-[0-3][0-9]' || false
+  done
+}
+
+# Les instantanés copient tels quels config.toml et le CLAUDE.md d'origine : la doc ne promet
+# pas qu'aucun secret n'y entre, seulement aucune valeur gérée par Cockpit.
+@test "la doc ne promet pas un instantané sans aucune valeur de secret" {
+  run grep -nE 'ni dans un instantané|ni un instantané|Jamais de valeur de secret' \
+    "$REPO/README.md" "$REPO/docs/architecture.md" "$REPO/docs/installation.md"
+  [ -z "$output" ] || { echo "$output"; return 1; }
+  for f in README.md docs/architecture.md docs/installation.md; do
+    grep -qF 'copiés tels quels' "$REPO/$f" || { echo "$f : copie telle quelle non dite"; return 1; }
+    grep -qF 'mode 700' "$REPO/$f" || { echo "$f : mode 700 non dit"; return 1; }
+  done
+}
+
+@test "installation.md : réponses épuisées, seul le fournisseur a une valeur par défaut" {
+  local f="$REPO/docs/installation.md"
+  ! grep -qF "la question en cours prend sa valeur par défaut" "$f" || false
+  grep -qF "Choix invalide" "$f"
+  grep -qF "Nom vide" "$f"
+}
+
+@test "depannage.md : la règle de nom de skill est celle de skill_name_ok" {
+  local f="$REPO/docs/depannage.md" ligne
+  ligne="$(grep -F 'Nom de skill invalide' "$f")"
+  [[ "$ligne" == *"vide"* && "$ligne" == *"point"* && "$ligne" == *"tirets bas"* ]]
+  [[ "$ligne" != *"minuscules, chiffres et tirets"* ]]
+  load_libs
+  skill_name_ok Mon_skill.2 && skill_name_ok a-b
+  ! skill_name_ok .cache || false
+  ! skill_name_ok "a/b" || false
+  ! skill_name_ok "" || false
+}

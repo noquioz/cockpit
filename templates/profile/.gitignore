@@ -1,0 +1,2 @@
+# Les références secrets/*.env (cockpit://) sont suivies : elles font partie de la sauvegarde.
+.DS_Store

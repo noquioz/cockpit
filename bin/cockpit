@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# cockpit : maintenance du socle Cockpit. Voir README.md.
+set -euo pipefail
+
+LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)"
+# shellcheck source=../lib/common.sh
+. "$LIB/common.sh"
+for f in "$LIB"/*.sh; do
+  [ "$f" = "$LIB/common.sh" ] || . "$f"
+done
+
+usage() {
+  cat <<'USAGE'
+Usage : cockpit <commande>
+
+  link     Lie les skills et les instructions pour Claude Code et Codex
+  doctor   Vérifie l'état de Cockpit sur ce Mac
+           doctor --secrets : éléments à recréer chez le fournisseur (sans valeur)
+  pull     Récupère les nouveautés du moteur puis du profil (fast-forward uniquement)
+           pull --reprendre : relance les mises à jour suspendues par un retour arrière
+  sync     Publie le profil : cockpit sync "<message>"
+           Publie le moteur : cockpit sync --moteur "<message>"
+  setup    Installe Cockpit sur ce Mac (crée ou clone le profil au premier lancement)
+  renew    Renouvelle le jeton machine du fournisseur de secrets
+  discover Inventorie en lecture seule les outils, apps et MCP déjà utilisés (JSON)
+  backup   Prend un instantané de ce que Cockpit modifie : cockpit backup [--motif <motif>] [--garder]
+  restore  Revient au dernier instantané : cockpit restore [--liste | <instantané>] [--oui]
+           Si cockpit est cassé : bash ~/.cockpit-backup/dernier/restaurer.sh
+  uninstall Retire Cockpit de ce Mac, réversible : cockpit uninstall [--oui]
+  secret   Range un secret saisi : cockpit secret <élément> --file <fichier> [--field <champ>] [--replace]
+  help     Affiche cette aide
+USAGE
+}
+
+cmd="${1:-}"
+[ $# -gt 0 ] && shift
+case "$cmd" in
+  help|--help|-h) usage; exit 0 ;;
+esac
+if [ -z "$cmd" ] || ! declare -F "cmd_$cmd" >/dev/null; then
+  usage
+  exit 2
+fi
+"cmd_$cmd" "$@"

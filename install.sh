@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Installe Cockpit : vérifie macOS et Homebrew, installe git et gh, clone le moteur
+# dans ~/Cockpit, puis lance « cockpit setup ». Rien d'autre. À lire avant de lancer.
+set -euo pipefail
+
+DEPOT="${COCKPIT_DEPOT:-noquioz/cockpit}"   # dépôt GitHub du moteur
+CIBLE="$HOME/Cockpit"
+ok()   { printf '✅ %s\n' "$*"; }
+warn() { printf '⚠️  %s\n' "$*"; }
+err()  { printf '❌ %s\n' "$*" >&2; }
+
+# 1. macOS uniquement.
+[ "$(uname)" = "Darwin" ] || { err "Cockpit s'installe sur macOS uniquement."; exit 1; }
+
+# 2. Homebrew : le chercher aussi hors du PATH (Apple Silicon, shell neuf). Jamais installé ici.
+if ! command -v brew >/dev/null 2>&1; then
+  for b in ${COCKPIT_BREW_CHEMINS-/opt/homebrew/bin/brew /usr/local/bin/brew}; do
+    [ -x "$b" ] && { eval "$("$b" shellenv)"; break; }
+  done
+fi
+if ! command -v brew >/dev/null 2>&1; then
+  err "Homebrew est absent (https://brew.sh). Installe-le avec cette commande, puis relance Cockpit :"
+  echo '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
+  exit 1
+fi
+
+# 3. git et gh : seulement ceux qui manquent.
+for outil in git gh; do
+  command -v "$outil" >/dev/null 2>&1 || { warn "Installation de ${outil}…"; brew install "$outil"; }
+done
+
+# 4. Connexion GitHub, sauf pour un clone d'essai depuis une URL.
+if [ -z "${COCKPIT_CLONE_URL:-}" ] && ! gh auth status >/dev/null 2>&1; then
+  if [ -t 0 ]; then
+    gh auth login
+  else
+    err "GitHub n'est pas connecté et ce shell n'a pas de terminal : lance gh auth login puis relance cette commande."
+    exit 1
+  fi
+fi
+
+# 5. Dossier cible : un Cockpit existant est gardé, tout autre dossier est refusé.
+if [ -e "$CIBLE" ] && [ ! -x "$CIBLE/bin/cockpit" ]; then
+  err "$CIBLE existe et n'est pas un Cockpit. Rien n'a été modifié : déplace ce dossier puis relance."
+  exit 1
+fi
+
+# 6. Clone.
+if [ -x "$CIBLE/bin/cockpit" ]; then
+  ok "Cockpit est déjà dans $CIBLE, clone ignoré."
+elif [ -n "${COCKPIT_CLONE_URL:-}" ]; then
+  git clone -q "$COCKPIT_CLONE_URL" "$CIBLE"
+else
+  gh repo clone "$DEPOT" "$CIBLE" -- -q
+fi
+
+# 7. Le retour arrière est annoncé avant de toucher à quoi que ce soit.
+ok "Cockpit est prêt. Si quelque chose se passe mal, cette commande remet ta machine comme avant :"
+echo "bash ~/.cockpit-backup/dernier/restaurer.sh"
+exec "$CIBLE/bin/cockpit" setup

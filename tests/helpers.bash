@@ -1,0 +1,117 @@
+# Aides communes aux tests bats de Cockpit.
+REPO="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+COCKPIT="$REPO/bin/cockpit"
+
+# HOME temporaire (avec un espace), racine Cockpit factice, PATH préfixé par des stubs.
+setup_sandbox() {
+  # Les tests peuvent eux-mêmes tourner dans un agent en bac à sable.
+  unset CODEX_SANDBOX CODEX_SANDBOX_NETWORK_DISABLED
+  export HOME="$BATS_TEST_TMPDIR/home dir"
+  export COCKPIT_ROOT="$BATS_TEST_TMPDIR/cockpit root"
+  export COCKPIT_MACHINE="testmac"
+  STUBS="$BATS_TEST_TMPDIR/stubs"
+  mkdir -p "$HOME/.claude/skills" "$HOME/.codex/skills" "$COCKPIT_ROOT/skills" "$COCKPIT_ROOT/instructions" "$STUBS"
+  printf '# Base\n' > "$COCKPIT_ROOT/instructions/base.md"
+  export PATH="$STUBS:$PATH"
+  export STUB_LOG="$BATS_TEST_TMPDIR/stub.log"
+  : > "$STUB_LOG"
+}
+
+# add_skill <nom> : crée un skill minimal dans la racine factice.
+add_skill() {
+  mkdir -p "$COCKPIT_ROOT/skills/$1"
+  printf -- '---\nname: %s\ndescription: test\n---\n' "$1" > "$COCKPIT_ROOT/skills/$1/SKILL.md"
+}
+
+# add_catalog_skill <nom> : crée un skill minimal dans le catalogue de la racine factice.
+add_catalog_skill() {
+  mkdir -p "$COCKPIT_ROOT/catalog/$1"
+  printf -- '---\nname: %s\ndescription: test\n---\n' "$1" > "$COCKPIT_ROOT/catalog/$1/SKILL.md"
+}
+
+# enable_skills <nom…> : skills du catalogue activés dans le profil factice.
+enable_skills() {
+  local f="$COCKPIT_ROOT/profile/cockpit.json"
+  jq '.skills = $ARGS.positional' "$f" --args "$@" > "$f.tmp"
+  mv "$f.tmp" "$f"
+}
+
+# stub <commande> <corps du script> : remplace une commande externe.
+stub() {
+  printf '#!/usr/bin/env bash\n%s\n' "$2" > "$STUBS/$1"
+  chmod +x "$STUBS/$1"
+}
+
+# Fait de la racine factice un dépôt Git propre.
+init_git_root() {
+  git -C "$COCKPIT_ROOT" init -q -b main
+  git -C "$COCKPIT_ROOT" -c user.email=t@t -c user.name=t add -A
+  git -C "$COCKPIT_ROOT" -c user.email=t@t -c user.name=t commit -qm init
+}
+
+# Charge les bibliothèques de Cockpit dans le shell du test.
+load_libs() {
+  . "$REPO/lib/common.sh"
+  for f in "$REPO"/lib/*.sh; do . "$f"; done
+}
+
+# Lance une fonction des bibliothèques avec set -euo pipefail, comme bin/cockpit.
+run_strict() {
+  run bash -c 'set -euo pipefail; . "$0/lib/common.sh"; for f in "$0"/lib/*.sh; do . "$f"; done; "$@"' "$REPO" "$@"
+}
+
+# add_profile [type] : crée $COCKPIT_ROOT/profile à partir du modèle, fournisseur = type (proton par défaut).
+add_profile() {
+  mkdir -p "$COCKPIT_ROOT/profile"
+  cp -R "$REPO/templates/profile/." "$COCKPIT_ROOT/profile/"
+  jq --arg t "${1:-proton}" '.provider.type = $t | .provider.vault = "Cockpit"' \
+    "$COCKPIT_ROOT/profile/cockpit.json" > "$COCKPIT_ROOT/profile/cockpit.json.tmp"
+  mv "$COCKPIT_ROOT/profile/cockpit.json.tmp" "$COCKPIT_ROOT/profile/cockpit.json"
+}
+
+# init_git_profile : fait du profil factice un dépôt git distinct, poussé sur un dépôt nu
+# local ($PORIGIN) et suivi par sa branche main. Le moteur doit ignorer /profile/.
+init_git_profile() {
+  local p="$COCKPIT_ROOT/profile"
+  PORIGIN="$BATS_TEST_TMPDIR/profil.git"
+  git -C "$p" init -q -b main
+  git -C "$p" -c user.email=t@t -c user.name=t add -A
+  git -C "$p" -c user.email=t@t -c user.name=t commit -qm init
+  git clone -q --bare "$p" "$PORIGIN"
+  git -C "$p" remote add origin "$PORIGIN"
+  git -C "$p" fetch -q origin
+  git -C "$p" branch -q -u origin/main
+}
+
+# set_setting <service> <clé> <valeur> : réglage services.<service>.<clé> du profil factice.
+set_setting() {
+  local f="$COCKPIT_ROOT/profile/cockpit.json"
+  jq --arg s "$1" --arg k "$2" --arg v "$3" '.services[$s][$k] = $v' "$f" > "$f.tmp"
+  mv "$f.tmp" "$f"
+}
+
+# assert_no_personal_data <chemin> : aucun motif personnel du profil (profile/neutralite.txt,
+# ou COCKPIT_NEUTRALITE) dans le chemin. Réussit si le fichier de motifs n'existe pas.
+assert_no_personal_data() {
+  local file="${COCKPIT_NEUTRALITE:-$REPO/profile/neutralite.txt}" re hits
+  [ -f "$file" ] || return 0
+  re="$(. "$REPO/lib/common.sh"; . "$REPO/lib/scan.sh"; neutral_regex "$file")" || return 0
+  hits="$(grep -rniE "$re" "$1" || true)"
+  if [ -n "$hits" ]; then
+    printf '%s\n' "$hits"
+    return 1
+  fi
+}
+
+# oublier_instantanes : retire les instantanés du bac à sable et leurs références git dans le
+# moteur et le profil factices.
+oublier_instantanes() {
+  local r ref
+  rm -rf "$HOME/.cockpit-backup"
+  for r in "$COCKPIT_ROOT/profile" "$COCKPIT_ROOT"; do
+    git -C "$r" rev-parse --git-dir >/dev/null 2>&1 || continue
+    git -C "$r" for-each-ref --format='%(refname)' refs/cockpit | while IFS= read -r ref; do
+      git -C "$r" update-ref -d "$ref"
+    done
+  done
+}

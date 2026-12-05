@@ -1,0 +1,5 @@
+# Motifs personnels qui ne doivent jamais apparaître dans le moteur de Cockpit.
+# Un motif par ligne, en expression régulière étendue (ERE), insensible à la casse.
+# Les motifs sont comparés sans tenir compte de la casse, pour les lettres ASCII seulement.
+# Les lignes vides et celles qui commencent par # sont ignorées.
+# Exemple : mon-nom|ma-societe\.ch

@@ -1,0 +1,119 @@
+[
+  {
+    "id": "bexio",
+    "type": "skill",
+    "signals": { "apps": ["Bexio"], "brew": [], "cli": [], "mcp": ["bexio"] },
+    "auth_check": null,
+    "secrets": ["BEXIO_TOKEN_<COMPTE>"],
+    "replaces_mcp": ["bexio"],
+    "why": "Accès direct à l'API Bexio : offres, factures, contacts, avec un jeton par compte."
+  },
+  {
+    "id": "code-review",
+    "type": "skill",
+    "signals": { "apps": [], "brew": ["gh"], "cli": ["gh"], "mcp": [] },
+    "auth_check": null,
+    "secrets": [],
+    "replaces_mcp": [],
+    "why": "Revue de code structurée en français, avec corrections automatiques et création de la pull request."
+  },
+  {
+    "id": "coolify",
+    "type": "skill",
+    "signals": { "apps": [], "brew": [], "cli": ["coolify"], "mcp": ["coolify"] },
+    "auth_check": null,
+    "secrets": ["COOLIFY_TOKEN"],
+    "replaces_mcp": ["coolify"],
+    "why": "Applications, bases et déploiements de votre instance Coolify par son API."
+  },
+  {
+    "id": "git",
+    "type": "skill",
+    "signals": { "apps": [], "brew": ["git"], "cli": ["git"], "mcp": [] },
+    "auth_check": null,
+    "secrets": [],
+    "replaces_mcp": [],
+    "why": "Raccourcis /git update, /git push et /git pr pour les gestes courants."
+  },
+  {
+    "id": "google",
+    "type": "skill",
+    "signals": { "apps": ["Google Drive"], "brew": [], "cli": ["gwscli"], "mcp": ["google-workspace", "gmail", "google-calendar", "google-drive"] },
+    "auth_check": null,
+    "secrets": ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
+    "replaces_mcp": ["google-workspace", "gmail", "google-calendar", "google-drive"],
+    "why": "CLI officiel gwscli : mails (brouillons seulement), agenda, Drive, Docs et Sheets, sans MCP."
+  },
+  {
+    "id": "infomaniak",
+    "type": "skill",
+    "signals": { "apps": [], "brew": [], "cli": [], "mcp": ["infomaniak"] },
+    "auth_check": null,
+    "secrets": ["INFOMANIAK_TOKEN"],
+    "replaces_mcp": ["infomaniak"],
+    "why": "Domaines, zones DNS et hébergements Infomaniak par l'API officielle."
+  },
+  {
+    "id": "n8n",
+    "type": "skill",
+    "signals": { "apps": ["n8n"], "brew": ["n8n"], "cli": ["n8n"], "mcp": ["n8n", "n8n-mcp"] },
+    "auth_check": null,
+    "secrets": ["N8N_API_KEY"],
+    "replaces_mcp": ["n8n", "n8n-mcp"],
+    "why": "CLI officiel n8n : workflows, exécutions en erreur et credentials, moins de contexte consommé qu'un MCP."
+  },
+  {
+    "id": "notion",
+    "type": "skill",
+    "signals": { "apps": ["Notion"], "brew": ["notion"], "cli": ["ntn"], "mcp": ["notion"] },
+    "auth_check": null,
+    "secrets": ["NOTION_API_TOKEN"],
+    "replaces_mcp": ["notion"],
+    "why": "CLI officiel ntn : lecture en Markdown, moins de contexte consommé que le MCP."
+  },
+  {
+    "id": "supabase",
+    "type": "skill",
+    "signals": { "apps": [], "brew": ["supabase"], "cli": ["supabase"], "mcp": ["supabase"] },
+    "auth_check": null,
+    "secrets": ["SUPABASE_ACCESS_TOKEN"],
+    "replaces_mcp": ["supabase"],
+    "why": "CLI officiel Supabase : projets, branches, fonctions et migrations, avec un jeton à version fixée."
+  },
+  {
+    "id": "super",
+    "type": "skill",
+    "signals": { "apps": [], "brew": [], "cli": [], "mcp": [] },
+    "auth_check": null,
+    "secrets": [],
+    "replaces_mcp": [],
+    "why": "Raccourci /super vers superpowers : brainstorming, spec puis exécution avec un seul point de validation."
+  },
+  {
+    "id": "gh",
+    "type": "cli",
+    "signals": { "apps": ["GitHub Desktop"], "brew": ["gh"], "cli": ["gh"], "mcp": ["github"] },
+    "auth_check": "gh auth status",
+    "secrets": [],
+    "replaces_mcp": ["github"],
+    "why": "CLI GitHub : pull requests, issues et CI sans MCP. Se connecte avec gh auth login."
+  },
+  {
+    "id": "figma",
+    "type": "mcp",
+    "signals": { "apps": ["Figma"], "brew": ["figma"], "cli": [], "mcp": ["figma"] },
+    "auth_check": null,
+    "secrets": [],
+    "replaces_mcp": [],
+    "why": "Pas de CLI équivalent : le MCP Figma reste la bonne voie, à déclarer dans profile/mcp/servers.json."
+  },
+  {
+    "id": "navigateur",
+    "type": "cli",
+    "signals": { "apps": [], "brew": [], "cli": [], "mcp": ["chrome-devtools", "playwright"] },
+    "auth_check": null,
+    "secrets": [],
+    "replaces_mcp": ["chrome-devtools", "playwright"],
+    "why": "Le navigateur intégré de l'agent couvre ce besoin : inutile d'installer les MCP chrome-devtools et playwright."
+  }
+]
