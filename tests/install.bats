@@ -160,3 +160,31 @@ lancer() { run /bin/bash "$REPO/install.sh" < /dev/null; }
   [ "$status" -eq 1 ]
   [[ "$output" == *"gh auth login --web --clipboard --git-protocol https --hostname github.com"* ]]
 }
+
+@test "windows (Git Bash) : winget installe gh et jq qui manquent, puis clone et setup" {
+  stub uname 'echo MINGW64_NT-10.0-26100'
+  stub winget 'echo "winget $*" >> "$STUB_LOG"'
+  rm "$STUBS/brew" "$STUBS/gh"
+  stub gh 'echo "gh $*" >> "$STUB_LOG"'
+  local sys="$BATS_TEST_TMPDIR/sys" f
+  mkdir -p "$sys"
+  for f in /usr/bin/* /bin/*; do
+    case "$(basename "$f")" in jq|gh) continue ;; esac
+    [ -e "$sys/$(basename "$f")" ] || ln -s "$f" "$sys/$(basename "$f")"
+  done
+  mv "$STUBS/gh" "$BATS_TEST_TMPDIR/gh.sauve"
+  export PATH="$STUBS:$sys"
+  lancer
+  [ "$status" -eq 0 ]
+  grep -q "winget install -e --id GitHub.cli" "$STUB_LOG"
+  grep -q "winget install -e --id jqlang.jq" "$STUB_LOG"
+  grep -qx "cockpit setup" "$STUB_LOG"
+}
+
+@test "windows (Git Bash) sans winget : message et code 1" {
+  stub uname 'echo MINGW64_NT-10.0-26100'
+  lancer
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"winget est absent"* ]]
+  [ ! -e "$HOME/Cockpit" ]
+}

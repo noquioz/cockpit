@@ -1,8 +1,8 @@
 # /cockpit onboard : première configuration guidée
 
-But : partir de ce qui est déjà installé sur ce Mac, recommander les intégrations du catalogue qui s'y appliquent, puis brancher celles que l'utilisateur accepte, chacune prouvée par son `test.sh`.
+But : partir de ce qui est déjà installé sur cette machine, recommander les intégrations du catalogue qui s'y appliquent, puis brancher celles que l'utilisateur accepte, chacune prouvée par son `test.sh`.
 
-Chaque commande se suffit : le shell de l'agent ne garde ni variable ni dossier courant d'une commande à l'autre. Les chemins s'écrivent en entier (`~/Cockpit/bin/cockpit`, `~/Cockpit/profile`), et toute commande qui appelle `jq`, `gh`, `brew` ou `cockpit` commence par `export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"` (Homebrew sur Apple Silicon n'est pas toujours dans le `PATH`).
+Chaque commande se suffit : le shell de l'agent ne garde ni variable ni dossier courant d'une commande à l'autre. Les chemins s'écrivent en entier (`~/Cockpit/bin/cockpit`, `~/Cockpit/profile`), et sous macOS toute commande qui appelle `jq`, `gh`, `brew` ou `cockpit` commence par `export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"` (Homebrew sur Apple Silicon n'est pas toujours dans le `PATH`). Sous Windows, les commandes passent par Git Bash, ou par les lanceurs `cockpit`, `with-secrets` et `cockpit-bash` depuis PowerShell (voir les instructions globales, section « Cette machine : Windows »).
 
 Prérequis : `~/Cockpit/bin/cockpit setup` a été lancé (profil présent, fournisseur de secrets choisi). Sinon, le mener d'abord soi-même, sans Terminal, en suivant l'étape 5 de `~/Cockpit/docs/installation.md` (`~/Cockpit/bin/cockpit setup --questions`), puis reprendre ici. Ce fichier se suit aussi juste après l'installation, dans la même conversation : l'utilisateur n'a pas à taper `/cockpit onboard`.
 
@@ -10,7 +10,7 @@ Règles constantes :
 
 - Lecture libre. Toute écriture (profil, configuration d'un outil, coffre, dépôt distant) se fait seulement après avoir montré l'effet à l'utilisateur (avant → après) et reçu sa confirmation explicite, une par écriture ou par lot clairement annoncé.
 - Chaque question et chaque confirmation passent par l'outil de questions de l'interface (`AskUserQuestion` si l'agent l'a, sinon son équivalent) : toujours 2 à 4 options, jamais une seule, la recommandée en premier avec « (Recommandé) », au plus 4 questions par appel, seulement des questions indépendantes. Sans outil de question : une question par message, options numérotées, la recommandée en premier. L'effet avant → après se lit dans la question elle-même, et la réponse vaut confirmation.
-- Chaque jeton passe par la saisie sécurisée de l'interface si elle en a une, sinon par la fenêtre macOS de `~/Cockpit/bin/cockpit secret <élément> --dialogue --titre "<texte>" --lien <page du jeton>` (procédure du skill `secrets`). Jamais de jeton dans la conversation.
+- Chaque jeton passe par la saisie sécurisée de l'interface si elle en a une, sinon par la fenêtre à champ masqué de `~/Cockpit/bin/cockpit secret <élément> --dialogue --titre "<texte>" --lien <page du jeton>` (procédure du skill `secrets`). Jamais de jeton dans la conversation.
 - Agent dans un bac à sable (code 6) : lancer `cockpit`, `with-secrets` et les CLI du gestionnaire avec un accès complet.
 
 ## 0. Reprendre les instructions existantes
@@ -39,7 +39,7 @@ Beaucoup d'utilisateurs ont déjà des instructions globales (`~/.claude/CLAUDE.
 ## 1. Détecter et recommander
 
 1. Lancer `~/Cockpit/bin/cockpit discover`. C'est en lecture seule, mais la commande lance les vérifications d'authentification de `catalog/index.json` (`auth_check`, par exemple un vrai `gh auth status`) : le dire à l'utilisateur avant de lancer.
-2. Lire `~/Cockpit/catalog/index.json` et croiser chaque entrée avec l'inventaire : `signals.apps` avec `apps`, `signals.brew` avec `brew.formula` et `brew.cask`, `signals.cli` avec `cli`, `signals.mcp` avec `mcp.claude` et `mcp.codex`. Une entrée est pertinente dès qu'un signal correspond. Écarter celles déjà actives (`skills` de `~/Cockpit/profile/cockpit.json`, ou `cockpit: true` dans `skills` de l'inventaire).
+2. Lire `~/Cockpit/catalog/index.json` et croiser chaque entrée avec l'inventaire : `signals.apps` avec `apps`, `signals.brew` avec `brew.formula` et `brew.cask` (sous Windows, `winget` liste les paquets winget, sans correspondance avec `signals.brew`), `signals.cli` avec `cli`, `signals.mcp` avec `mcp.claude` et `mcp.codex`. Une entrée est pertinente dès qu'un signal correspond. Écarter celles déjà actives (`skills` de `~/Cockpit/profile/cockpit.json`, ou `cockpit: true` dans `skills` de l'inventaire).
 3. Présenter un tableau, une ligne par recommandation :
 
    | Détecté | Recommandation | Pourquoi | Effet sur la machine |
@@ -78,7 +78,7 @@ Pour chaque skill, dans l'ordre :
      C=~/Cockpit/bin/cockpit
      "$C" secret <skill>-<compte> --file <fichier> [--field <champ>]
      ```
-   - Sans saisie sécurisée : la fenêtre macOS de `--dialogue` range la valeur elle-même. Avant de la lancer, prévenir l'utilisateur : « Une fenêtre va s'ouvrir pour saisir le jeton <service>, peut-être derrière tes autres fenêtres. » (une commande qui attend ne peut rien dire avant de finir). Puis la lancer en arrière-plan ou avec un long délai.
+   - Sans saisie sécurisée : la fenêtre à champ masqué de `--dialogue` range la valeur elle-même. Avant de la lancer, prévenir l'utilisateur : « Une fenêtre va s'ouvrir pour saisir le jeton <service>, peut-être derrière tes autres fenêtres. » (une commande qui attend ne peut rien dire avant de finir). Puis la lancer en arrière-plan ou avec un long délai.
      ```bash
      export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
      C=~/Cockpit/bin/cockpit
@@ -120,6 +120,6 @@ Pour un service utilisé (app, MCP, CLI) sans entrée dans l'index, proposer `/c
 
 ## 6. Publier le profil
 
-Montrer `git -C ~/Cockpit/profile status --short`, proposer un message (`feat(onboard): <skills branchés>`), puis, sur confirmation, `~/Cockpit/bin/cockpit sync "<message>"`. Si le profil n'a pas de dépôt distant, le signaler (`cockpit doctor` reste rouge tant qu'il n'est pas sauvegardé) et proposer de le créer par une question qui montre l'effet (avant : profil seulement sur ce Mac, après : dépôt privé `cockpit-profil` sur GitHub). Sur oui : `gh repo create cockpit-profil --private --source ~/Cockpit/profile --push` (préfixe `PATH`).
+Montrer `git -C ~/Cockpit/profile status --short`, proposer un message (`feat(onboard): <skills branchés>`), puis, sur confirmation, `~/Cockpit/bin/cockpit sync "<message>"`. Si le profil n'a pas de dépôt distant, le signaler (`cockpit doctor` reste rouge tant qu'il n'est pas sauvegardé) et proposer de le créer par une question qui montre l'effet (avant : profil seulement sur cette machine, après : dépôt privé `cockpit-profil` sur GitHub). Sur oui : `gh repo create cockpit-profil --private --source ~/Cockpit/profile --push` (préfixe `PATH`).
 
 Terminer par `~/Cockpit/bin/cockpit doctor` et un résumé : skills branchés (test réussi), recommandations refusées ou reportées, MCP retirés et chemin de leur sauvegarde, et en une phrase comment revenir en arrière (`~/Cockpit/bin/cockpit restore`, ou `bash ~/.cockpit-backup/dernier/restaurer.sh` si Cockpit ne marche plus).

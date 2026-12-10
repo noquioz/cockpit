@@ -1,4 +1,4 @@
-# Adaptateur Proton Pass : agent de ce Mac (identité machine), coffre provider.vault.
+# Adaptateur Proton Pass : agent de cette machine (identité machine), coffre provider.vault.
 # Chargé par provider_load (lib/provider.sh). Interface décrite dans lib/provider.sh.
 # shellcheck shell=bash
 
@@ -28,7 +28,7 @@ require_unsandboxed() {
   fi
 }
 
-# Affiche le token de l'agent de ce Mac, lu dans le trousseau macOS.
+# Affiche le token de l'agent de cette machine, lu dans le trousseau macOS.
 agent_token() {
   local rc=0 agent
   agent="$(agent_name)" || return 3
@@ -36,7 +36,7 @@ agent_token() {
   case "$rc" in
     0) return 0 ;;
     36) ;;
-    *) say_err "Mac non initialisé : aucun token pour $agent dans le trousseau, lance \`cockpit setup\`." ;;
+    *) say_err "Machine non initialisée : aucun token pour $agent dans le coffre local ($(os_secret_label)), lance \`cockpit setup\`." ;;
   esac
   return 3
 }
@@ -58,7 +58,8 @@ _session_lock() {
   local lock="$PASS_SESSION_DIR.lock" tries=0 since
   mkdir -p "$(dirname "$lock")"
   while ! mkdir "$lock" 2>/dev/null; do
-    since="$(stat -f %m "$lock" 2>/dev/null || date +%s)"
+    since="$(os_mtime "$lock" 2>/dev/null || date +%s)"
+    since="${since%%.*}"
     tries=$((tries + 1))
     # Verrou abandonné (processus interrompu) ou attente trop longue : on le reprend.
     if [ $(( $(date +%s) - since )) -gt 120 ] || [ "$tries" -gt 300 ]; then
@@ -181,7 +182,7 @@ provider_store() {
       '{title: $title, note: env.COCKPIT_NOTE, extra_fields: [],
         sections: [{section_name: "Cockpit", fields: [{field_name: $field, field_type: "hidden", value: .}]}]}' \
     | pass-cli item create custom --vault-name "$vault" --from-template - >/dev/null 2>&1 \
-    || { say_err "Écriture refusée par Proton : l'agent de ce Mac doit être éditeur du coffre « $vault » (skill secrets)."; return 1; }
+    || { say_err "Écriture refusée par Proton : l'agent de cette machine doit être éditeur du coffre « $vault » (skill secrets)."; return 1; }
   if [ -n "$old" ]; then
     # Une ligne « share_id id » par ancien exemplaire.
     while read -r share id; do
@@ -233,7 +234,7 @@ _proton_check_single() {
 
 provider_install() {
   require_unsandboxed || return 6
-  command -v pass-cli >/dev/null 2>&1 || brew install proton-pass-cli
+  command -v pass-cli >/dev/null 2>&1 || os_pkg_install pass-cli
 }
 
 # Commandes pass-cli sous la session PERSONNELLE de l'utilisateur (dossier par défaut).
@@ -263,7 +264,7 @@ _store_agent_token() {
     *[\"\\[:space:]]*) say_err "Token Proton au format inattendu : rien n'a été enregistré."; return 1 ;;
   esac
   printf '%s' "$token" | keychain_put "$KEYCHAIN_SERVICE" "$agent" 2>/dev/null || {
-    say_err "Le token de $agent n'a pas pu être enregistré dans le trousseau."
+    say_err "Le token de $agent n'a pas pu être enregistré dans le coffre local ($(os_secret_label))."
     return 1
   }
   rm -rf "$PASS_SESSION_DIR"
@@ -320,14 +321,14 @@ _proton_red() { say_err "$*" 2>&1; _PROTON_DOCTOR_FAILED=1; }
 _proton_check_cli() {
   local version
   if ! command -v pass-cli >/dev/null 2>&1; then
-    _proton_red "pass-cli absent, lance \`brew install proton-pass-cli\`."
+    _proton_red "pass-cli absent, lance \`$(os_pkg_hint pass-cli)\`."
     return 1
   fi
   version="$(pass-cli --version 2>/dev/null | awk '{print $4}')"
   if [ "$version" = "$PASS_CLI_VERSION" ]; then
     say_ok "pass-cli $version"
   else
-    say_warn "pass-cli $version au lieu de $PASS_CLI_VERSION, vérifie la compatibilité ou \`brew upgrade proton-pass-cli\`." 2>&1
+    say_warn "pass-cli $version au lieu de $PASS_CLI_VERSION, vérifie la compatibilité ou mets-le à jour (\`$(os_pkg_hint pass-cli | sed 's/ install / upgrade /')\`)." 2>&1
   fi
 }
 
@@ -368,7 +369,7 @@ _proton_check_agent() {
     say_warn "Expiration de $agent non vérifiée (session personnelle Proton absente)." 2>&1
     return 0
   fi
-  days=$(( ( $(date -j -f %Y-%m-%d "$expires" +%s) - $(date +%s) ) / 86400 ))
+  days=$(( ( $(os_epoch %Y-%m-%d "$expires") - $(date +%s) ) / 86400 ))
   if [ "$days" -lt 30 ]; then
     say_warn "Le token de $agent expire le $expires (dans $days jours), lance \`/cockpit renew\`." 2>&1
   else

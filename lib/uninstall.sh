@@ -1,4 +1,4 @@
-# cockpit uninstall : retire Cockpit de ce Mac, de façon réversible (cockpit restore).
+# cockpit uninstall : retire Cockpit de cette machine, de façon réversible (cockpit restore).
 # shellcheck shell=bash
 
 # _uninstall_latest_backup <nom> : sauvegarde la plus récente au format de link (_backup),
@@ -21,8 +21,7 @@ _uninstall_latest_backup() {
 _uninstall_skill_links() {
   local link
   for link in "$HOME"/.claude/skills/* "$HOME"/.codex/skills/*; do
-    [ -L "$link" ] || continue
-    _owned_target "$(readlink "$link")" || continue
+    _owned_target "$(os_link_target "$link" 2>/dev/null)" || continue
     printf '%s\n' "$link"
   done
 }
@@ -30,10 +29,10 @@ _uninstall_skill_links() {
 # _uninstall_instruction <lien> : remet l'ancien fichier (copie) ou supprime le lien Cockpit.
 _uninstall_instruction() {
   local dest="$1" name backup
-  [ -L "$dest" ] && _owned_target "$(readlink "$dest")" || return 0
+  _owned_target "$(os_link_target "$dest" 2>/dev/null)" || return 0
   name="$(basename "$dest")"
   backup="$(_uninstall_latest_backup "$name")"
-  rm "$dest"
+  os_link_remove "$dest"
   if [ -n "$backup" ]; then
     cp -pP "$backup" "$dest"
     say_ok "$name remis depuis $backup"
@@ -43,7 +42,7 @@ _uninstall_instruction() {
 }
 
 cmd_uninstall() {
-  local oui="" link plist domain answer root pdir
+  local oui="" link answer root pdir
   while [ $# -gt 0 ]; do
     case "$1" in
       --oui) oui=1 ;;
@@ -53,10 +52,8 @@ cmd_uninstall() {
   done
   root="$(cockpit_root)"
   pdir="$(profile_dir)"
-  plist="$HOME/Library/LaunchAgents/ch.cockpit.pull.plist"
-  domain="gui/$(id -u)"
-  echo "Cockpit va être retiré de ce Mac :"
-  echo "  - la synchronisation horaire (launchd) et son plist"
+  echo "Cockpit va être retiré de cette machine :"
+  echo "  - la synchronisation horaire ($(os_schedule_label))"
   echo "  - les liens de skills vers Cockpit dans ~/.claude/skills et ~/.codex/skills"
   echo "  - les MCP rendus par Cockpit (config.toml de Codex, Claude Code)"
   echo "  - les liens CLAUDE.md et AGENTS.md (l'ancienne version est remise si elle existe)"
@@ -70,13 +67,11 @@ cmd_uninstall() {
     fi
   fi
   backup_take uninstall --garder || return
-  if [ -z "${COCKPIT_SKIP_LAUNCHD:-}" ]; then
-    launchctl bootout "$domain/ch.cockpit.pull" >/dev/null 2>&1 || true
-  fi
-  rm -f "$plist"
+  os_schedule_remove
+  os_remove_launchers
   while IFS= read -r link; do
     [ -n "$link" ] || continue
-    rm "$link"
+    os_link_remove "$link"
   done < <(_uninstall_skill_links)
   mcp_remove_owned
   _uninstall_instruction "$HOME/.claude/CLAUDE.md"

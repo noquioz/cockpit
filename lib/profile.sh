@@ -143,7 +143,28 @@ profile_check() {
     elif [ -d "$(profile_dir)/skills/$name" ]; then
       say_err "Skill $name présent à la fois dans le catalogue et dans profile/skills/."
       errors=1
+    elif declare -F catalog_supports_os >/dev/null && ! catalog_supports_os "$name"; then
+      say_warn "Skill $name non disponible sous $(_os_label) : pas lié sur cette machine."
     fi
   done < <(jq -r '.skills[]?' "$file")
   [ "$errors" -eq 0 ]
+}
+
+# profile_gitattributes_ensure : le profil impose les fins de ligne Unix (partagé entre macOS et
+# Windows). Ajouté s'il manque, avec renormalisation, à publier par cockpit sync.
+profile_gitattributes_ensure() {
+  local dir src
+  dir="$(profile_dir)"
+  src="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/templates/profile/.gitattributes"
+  [ -d "$dir" ] && [ ! -f "$dir/.gitattributes" ] || return 0
+  cp "$src" "$dir/.gitattributes"
+  if git -C "$dir" rev-parse --git-dir >/dev/null 2>&1; then
+    # Seuls les fichiers enregistrés en CRLF sont renormalisés : les autres changements en cours
+    # ne doivent pas partir dans le commit « fins de ligne ».
+    git -C "$dir" -c core.quotePath=false ls-files --eol 2>/dev/null \
+      | awk -F'\t' '$1 ~ /^i\/crlf/ { print $2 }' \
+      | while IFS= read -r f; do git -C "$dir" add --renormalize -- "$f" >/dev/null 2>&1 || true; done
+    git -C "$dir" add .gitattributes >/dev/null 2>&1 || true
+  fi
+  say_warn "Fins de ligne Unix imposées au profil (.gitattributes) : publie-le avec cockpit sync \"fins de ligne\"."
 }

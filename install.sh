@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installe Cockpit : vérifie macOS et Homebrew, installe git et gh, clone le moteur
+# Installe Cockpit : vérifie macOS et Homebrew (ou Windows, Git Bash et winget), installe git et gh, clone le moteur
 # dans ~/Cockpit, puis lance « cockpit setup ». Rien d'autre. À lire avant de lancer.
 # Option --sans-setup : s'arrête après le clone (pour un agent qui mène setup lui-même).
 set -euo pipefail
@@ -18,25 +18,47 @@ for arg in "$@"; do
   esac
 done
 
-# 1. macOS uniquement.
-[ "$(uname)" = "Darwin" ] || { err "Cockpit s'installe sur macOS uniquement."; exit 1; }
+# 1. macOS, ou Windows dans Git Bash (Git for Windows).
+case "$(uname)" in
+  Darwin) OS=macos ;;
+  MINGW*|MSYS*) OS=windows ;;
+  *) err "Cockpit s'installe sous macOS, ou sous Windows dans Git Bash (Git for Windows)."; exit 1 ;;
+esac
 
-# 2. Homebrew : le chercher aussi hors du PATH (Apple Silicon, shell neuf). Jamais installé ici.
-if ! command -v brew >/dev/null 2>&1; then
-  for b in ${COCKPIT_BREW_CHEMINS-/opt/homebrew/bin/brew /usr/local/bin/brew}; do
-    [ -x "$b" ] && { eval "$("$b" shellenv)"; break; }
+if [ "$OS" = macos ]; then
+  # 2. Homebrew : le chercher aussi hors du PATH (Apple Silicon, shell neuf). Jamais installé ici.
+  if ! command -v brew >/dev/null 2>&1; then
+    for b in ${COCKPIT_BREW_CHEMINS-/opt/homebrew/bin/brew /usr/local/bin/brew}; do
+      [ -x "$b" ] && { eval "$("$b" shellenv)"; break; }
+    done
+  fi
+  if ! command -v brew >/dev/null 2>&1; then
+    err "Homebrew est absent (https://brew.sh). Installe-le avec cette commande, puis relance Cockpit :"
+    echo '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
+    exit 1
+  fi
+  # 3. git, gh et jq (lu par cockpit setup --questions) : seulement ceux qui manquent.
+  for outil in git gh jq; do
+    command -v "$outil" >/dev/null 2>&1 || { warn "Installation de ${outil}…"; brew install "$outil"; }
   done
+else
+  # 2. winget (App Installer) : fourni avec Windows 10 et 11.
+  if ! command -v winget >/dev/null 2>&1; then
+    err "winget est absent : installe « App Installer » depuis le Microsoft Store, puis relance Cockpit."
+    exit 1
+  fi
+  # 3. gh et jq (git est là, puisque Git Bash l'est) : seulement ceux qui manquent.
+  for outil in gh:GitHub.cli jq:jqlang.jq; do
+    command -v "${outil%%:*}" >/dev/null 2>&1 && continue
+    warn "Installation de ${outil%%:*}…"
+    winget install -e --id "${outil#*:}" --accept-source-agreements --accept-package-agreements
+  done
+  # Dossiers où winget pose ses outils, absents d'un shell ouvert avant l'installation.
+  if [ -n "${LOCALAPPDATA:-}" ]; then
+    PATH="$PATH:$(cygpath -u "$LOCALAPPDATA")/Microsoft/WinGet/Links"
+  fi
+  PATH="$PATH:/c/Program Files/GitHub CLI"
 fi
-if ! command -v brew >/dev/null 2>&1; then
-  err "Homebrew est absent (https://brew.sh). Installe-le avec cette commande, puis relance Cockpit :"
-  echo '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
-  exit 1
-fi
-
-# 3. git, gh et jq (lu par cockpit setup --questions) : seulement ceux qui manquent.
-for outil in git gh jq; do
-  command -v "$outil" >/dev/null 2>&1 || { warn "Installation de ${outil}…"; brew install "$outil"; }
-done
 
 # 4. Connexion GitHub, sauf pour un clone d'essai depuis une URL.
 if [ -z "${COCKPIT_CLONE_URL:-}" ] && ! gh auth status >/dev/null 2>&1; then

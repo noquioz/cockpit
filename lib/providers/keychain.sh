@@ -1,8 +1,9 @@
-# Adaptateur trousseau macOS : les valeurs restent sur ce Mac, sans service tiers.
+# Adaptateur coffre local : les valeurs restent sur cette machine, sans service tiers (trousseau
+# sous macOS, Gestionnaire d'identifiants sous Windows, voir os_secret_* dans lib/os/).
 # Chargé par provider_load (lib/provider.sh). Interface décrite dans lib/provider.sh.
 # Service « cockpit-secret », compte « <élément>/<champ> ». La valeur est rangée encodée en
 # base64 sur une seule ligne : « security » encode en hexadécimal les valeurs non imprimables
-# (clés SSH, retours à la ligne), ce qui les casserait.
+# (clés SSH, retours à la ligne), ce qui les casserait. Même format sous Windows.
 # shellcheck shell=bash
 
 KEYCHAIN_SECRET_SERVICE="cockpit-secret"
@@ -19,29 +20,18 @@ _keychain_unsandboxed() {
   fi
 }
 
-# Garantit que « security » existe et que le trousseau est ouvert (codes 3, 6).
+# Garantit que le coffre local est utilisable et ouvert (codes 3, 6).
 provider_session() {
-  local rc=0
   _keychain_unsandboxed || return 6
-  if ! command -v security >/dev/null 2>&1; then
-    say_err "Commande security introuvable : le fournisseur trousseau ne fonctionne que sur macOS."
-    return 3
-  fi
-  # Entrée volontairement absente : 44 = trousseau ouvert, 36 = verrouillé.
-  _security find-generic-password -s "$KEYCHAIN_SECRET_SERVICE" -a cockpit-sonde >/dev/null 2>&1 || rc=$?
-  if [ "$rc" -eq 36 ]; then
-    say_err "Trousseau verrouillé : ouvre la session macOS (en SSH : security unlock-keychain), puis réessaie."
-    return 3
-  fi
-  return 0
+  os_secret_probe || return 3
 }
 
 provider_install() {
-  say_ok "Rien à installer : le trousseau est fourni par macOS."
+  say_ok "Rien à installer : $(os_secret_label) est fourni par le système."
 }
 
 provider_setup() {
-  say_ok "Rien à faire pour le trousseau : les secrets sont rangés dans le trousseau de ce Mac."
+  say_ok "Rien à faire pour le trousseau local : les secrets sont rangés dans $(os_secret_label) de cette machine."
 }
 
 provider_renew() {
@@ -55,7 +45,7 @@ provider_renew() {
 _keychain_decode() {
   local out
   [[ "$1" =~ ^[A-Za-z0-9+/]+=*$ ]] && [ $(( ${#1} % 4 )) -eq 0 ] || return 1
-  out="$(printf '%s' "$1" | base64 -D 2>/dev/null && printf x)"
+  out="$(printf '%s' "$1" | os_base64_decode 2>/dev/null && printf x)"
   [ -n "$out" ] || return 1
   printf '%s' "${out%x}"
 }
@@ -100,7 +90,7 @@ provider_run() {
 provider_verify() {
   local rc=0
   provider_session || return
-  _security find-generic-password -s "$KEYCHAIN_SECRET_SERVICE" -a "$1/$2" >/dev/null 2>&1 || rc=$?
+  os_secret_has "$KEYCHAIN_SECRET_SERVICE" "$1/$2" || rc=$?
   case "$rc" in
     0) return 0 ;;
     36) say_err "Trousseau verrouillé : ouvre la session macOS (en SSH : security unlock-keychain), puis réessaie."
@@ -130,17 +120,12 @@ provider_store() {
 }
 
 # provider_doctor : lignes ✅/❌ sur la sortie standard, code 1 si l'une est rouge.
-# L'avertissement « un seul Mac » vient de doctor, à partir de provider_capabilities.
+# L'avertissement « une seule machine » vient de doctor, à partir de provider_capabilities.
 provider_doctor() {
   _keychain_unsandboxed 2>&1 || return 1
-  if ! command -v security >/dev/null 2>&1; then
-    say_err "Commande security introuvable : le fournisseur trousseau ne fonctionne que sur macOS." 2>&1
-    return 1
-  fi
-  if provider_session >/dev/null 2>&1; then
-    say_ok "Trousseau macOS accessible"
+  if provider_session 2>&1; then
+    say_ok "$(os_secret_label) accessible"
   else
-    say_err "Trousseau verrouillé : ouvre la session macOS (en SSH : security unlock-keychain)." 2>&1
     return 1
   fi
 }

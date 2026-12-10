@@ -19,16 +19,17 @@ _backup_script() {
   while IFS= read -r line || [ -n "$line" ]; do
     name="${line%%=*}"
     case "$line" in
-      SNAP=|H=|ROOT=|PROFILE=|STATE=|PLIST=|BACKUP_ROOT=|MACHINE=)
+      SNAP=|H=|ROOT=|PROFILE=|STATE=|PLIST=|BACKUP_ROOT=|MACHINE=|OS=)
         case "$name" in
           SNAP) value="$snap" ;;
           H) value="$HOME" ;;
           ROOT) value="$(cockpit_root)" ;;
           PROFILE) value="$(profile_dir)" ;;
           STATE) value="$COCKPIT_STATE_DIR" ;;
-          PLIST) value="$HOME/Library/LaunchAgents/ch.cockpit.pull.plist" ;;
+          PLIST) value="$(os_schedule_file)" ;;
           BACKUP_ROOT) value="$BACKUP_ROOT" ;;
           MACHINE) value="$machine" ;;
+          OS) value="$(os_name)" ;;
         esac
         printf '%s=%q\n' "$name" "$value" ;;
       *) printf '%s\n' "$line" ;;
@@ -39,7 +40,7 @@ _backup_script() {
 # _backup_motif_ok <motif> : lettres minuscules, chiffres et tirets, sinon message et code 2.
 _backup_motif_ok() {
   case "${1:-}" in
-    ""|*[!a-z0-9-]*)
+    ""|*[!abcdefghijklmnopqrstuvwxyz0123456789-]*)
       say_err "Motif invalide : « ${1:-} » (lettres minuscules, chiffres et tirets)."
       return 2 ;;
   esac
@@ -74,7 +75,7 @@ backup_take() {
     say_err "Instantané impossible : rien n'a été gardé."
     return 1
   fi
-  ln -sfn "$name" "$BACKUP_ROOT/dernier"
+  os_backup_mark_last "$name"
   BACKUP_LAST="$snap"
   backup_prune
   say_ok "Instantané pris : $snap"
@@ -147,7 +148,7 @@ _backup_promote() {
   mv "$snap/restaurer.sh.tmp" "$snap/restaurer.sh"
   old="${stage##*/}"
   _backup_refs "$snap" "${old#.}" "$name"
-  ln -sfn "$name" "$BACKUP_ROOT/dernier"
+  os_backup_mark_last "$name"
   BACKUP_LAST="$snap"
   backup_prune
   say_ok "Instantané d'avant $motif : $snap"
@@ -305,7 +306,7 @@ backup_around() {
 
 # _backup_epoch <date du manifeste> : secondes depuis 1970, rien si illisible.
 _backup_epoch() {
-  date -j -f %Y-%m-%dT%H:%M:%S%z "$1" +%s 2>/dev/null || true
+  os_epoch %Y-%m-%dT%H:%M:%S%z "$1" || true
 }
 
 # _backup_names : noms des instantanés (dossiers avec manifest.json), du plus récent au plus
@@ -316,7 +317,7 @@ _backup_names() {
   for dir in "$BACKUP_ROOT"/*; do
     name="${dir##*/}"
     [ -d "$dir" ] && [ ! -L "$dir" ] && [ -f "$dir/manifest.json" ] || continue
-    printf '%s\t%s\t%s\n' "${name:0:15}" "$(/usr/bin/stat -f %Fm "$dir/manifest.json")" "$name"
+    printf '%s\t%s\t%s\n' "${name:0:15}" "$(os_mtime "$dir/manifest.json")" "$name"
   done | sort -t "$(printf '\t')" -k1,1r -k2,2gr | cut -f3
 }
 

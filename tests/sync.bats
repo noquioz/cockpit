@@ -31,13 +31,13 @@ teardown() {
   chmod -R u+w "$ORIGIN" 2>/dev/null || true
 }
 
-# Publie un changement du profil depuis l'autre Mac.
+# Publie un changement du profil depuis l'autre machine.
 push_profile_from_other() {
   echo "$1" >> "$POTHER/instructions.md"
   git -C "$POTHER" commit -qam "$1" && git -C "$POTHER" push -q
 }
 
-# Publie un changement depuis l'autre Mac.
+# Publie un changement depuis l'autre machine.
 push_from_other() {
   mkdir -p "$OTHER/skills/$1"
   printf -- '---\nname: %s\ndescription: test\n---\n' "$1" > "$OTHER/skills/$1/SKILL.md"
@@ -57,10 +57,10 @@ push_from_other() {
 }
 
 @test "pull avance aussi le profil" {
-  push_profile_from_other "règle de l'autre Mac"
+  push_profile_from_other "règle de l'autre machine"
   run "$COCKPIT" pull
   [ "$status" -eq 0 ]
-  grep -q "règle de l'autre Mac" "$P/instructions.md"
+  grep -q "règle de l'autre machine" "$P/instructions.md"
   [[ "$(tail -n1 "$LOG")" == *" profil OK $(git -C "$P" rev-parse --short HEAD)"* ]]
 }
 
@@ -282,7 +282,7 @@ push_from_other() {
 @test "le plist généré contient le chemin et l'intervalle 3600" {
   stub launchctl 'echo "launchctl $*" >> "$STUB_LOG"'
   load_libs
-  run install_launchd
+  run install_schedule
   [ "$status" -eq 0 ]
   plist="$HOME/Library/LaunchAgents/ch.cockpit.pull.plist"
   plutil -lint "$plist"
@@ -294,15 +294,15 @@ push_from_other() {
 @test "le plist inclut ~/.local/bin pour trouver claude" {
   stub launchctl 'exit 0'
   load_libs
-  install_launchd >/dev/null 2>&1
+  install_schedule >/dev/null 2>&1
   grep -q "<string>$HOME/.local/bin:/opt/homebrew/bin" "$HOME/Library/LaunchAgents/ch.cockpit.pull.plist"
 }
 
-@test "install_launchd réessaie si bootstrap échoue juste après bootout" {
+@test "install_schedule réessaie si bootstrap échoue juste après bootout" {
   stub launchctl '
 if [ "$1" = bootstrap ] && [ ! -e "$BATS_TEST_TMPDIR/deja" ]; then touch "$BATS_TEST_TMPDIR/deja"; echo "Bootstrap failed: 5" >&2; exit 5; fi
 exit 0'
-  run_strict install_launchd
+  run_strict install_schedule
   [ "$status" -eq 0 ]
 }
 

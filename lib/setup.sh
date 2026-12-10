@@ -101,11 +101,11 @@ _setup_parse() {
 
 _install_tools() {
   local missing="" tool
-  for tool in jq:jq rg:ripgrep fd:fd bats:bats-core; do
-    command -v "${tool%%:*}" >/dev/null 2>&1 || missing="$missing ${tool#*:}"
+  for tool in jq rg fd bats; do
+    command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
   done
   # shellcheck disable=SC2086
-  [ -z "$missing" ] || brew install $missing
+  [ -z "$missing" ] || os_pkg_install $missing
 }
 
 # _setup_ask [option] <question> : affiche la question, puis la réponse lue (vide si rien n'est
@@ -173,7 +173,7 @@ _setup_offer_remote() {
     -*|*[!A-Za-z0-9._-]*) say_err "Nom de dépôt invalide : $name. Aucun dépôt créé."; return 0 ;;
   esac
   if ! command -v gh >/dev/null 2>&1; then
-    say_warn "gh absent : installe-le (brew install gh, puis gh auth login) et crée le dépôt toi-même."
+    say_warn "gh absent : installe-le ($(os_pkg_hint gh), puis gh auth login) et crée le dépôt toi-même."
     return 0
   fi
   if gh repo create "$name" --private --source "$dir" --push; then
@@ -242,7 +242,7 @@ _setup_profile() {
     return 3
   fi
   [ -n "$SETUP_AGENT" ] \
-    || printf '%s\n' "Aucun profil Cockpit sur ce Mac." "  1) Cloner un profil existant (URL d'un dépôt git)" "  2) Créer un profil" >&2
+    || printf '%s\n' "Aucun profil Cockpit sur cette machine." "  1) Cloner un profil existant (URL d'un dépôt git)" "  2) Créer un profil" >&2
   choice="$(_setup_ask profil "Choix [1/2] : ")" || return
   case "$choice" in
     1|cloner) _setup_clone_profile "$dir" ;;
@@ -288,13 +288,13 @@ _setup_provider() {
       onepassword) label="1Password" ;;
       proton) label="Proton Pass" ;;
       bitwarden) label="Bitwarden Secrets Manager" ;;
-      keychain) label="Trousseau macOS" ;;
+      keychain) label="$(os_secret_label)" ;;
     esac
     if [ "$type" = "$reco" ]; then
       label="$label (recommandé)"
       default="$n"
     fi
-    [ "$type" != keychain ] || label="$label, un seul Mac et sans journal d'audit"
+    [ "$type" != keychain ] || label="$label, une seule machine et sans journal d'audit"
     printf '  %s) %s\n' "$n" "$label" >&2
   done
   choice="$(_setup_ask fournisseur "Choix [$default] : ")"
@@ -360,16 +360,17 @@ SETUP_DOCTOR_RED=90
 _setup_apply() {
   local rc=0
   _setup_profile || return
+  os_git_tune "$(cockpit_root)"
+  os_git_tune "$(profile_dir)"
+  profile_gitattributes_ensure
+  git_eol_refresh "$(profile_dir)"
   _setup_provider || return
   provider_load || return
   provider_install || return
   provider_setup || return
   _link_apply
-  if [ -n "${COCKPIT_SKIP_LAUNCHD:-}" ]; then
-    say_warn "Synchronisation horaire non installée (COCKPIT_SKIP_LAUNCHD)."
-  else
-    install_launchd
-  fi
+  os_install_launchers
+  install_schedule
   cmd_doctor || rc="$SETUP_DOCTOR_RED"
   return "$rc"
 }

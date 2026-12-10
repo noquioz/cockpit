@@ -90,6 +90,9 @@ _prose() {
   done <<'MOTIFS'
 Liens manquants ou incorrects
 Tâche launchd ch.cockpit.pull absente
+Tâche planifiée Cockpit\pull absente
+fins de ligne Windows
+PowerShell introuvable
 dernière synchronisation en échec
 Profil hors de git
 Profil sans dépôt distant
@@ -125,6 +128,14 @@ Trousseau verrouillé
 bac à sable de Codex
 MOTIFS
   [ -z "$missing" ] || { echo "non expliqué :$missing"; return 1; }
+}
+
+@test "Windows : documenté, et aucun « ce Mac » dans le moteur" {
+  grep -qF '## Sous Windows' "$REPO/docs/installation.md"
+  grep -qF 'Windows' "$REPO/README.md"
+  grep -qF '## Couche système' "$REPO/docs/architecture.md"
+  grep -qF '### Sous Windows' "$REPO/docs/depannage.md"
+  ! grep -rnE '[Cc]e Mac\b' --exclude-dir=superpowers "$REPO/lib" "$REPO/bin" "$REPO/skills" "$REPO/docs" "$REPO/README.md" "$REPO/TESTEURS.md" || false
 }
 
 @test "TESTEURS.md : essai isolé, trousseau d'essai et modèle d'issue" {
@@ -326,7 +337,7 @@ _blocs_sans_etat() {
 @test "installation.md : restaurer.sh dit ce qu'il remet et ce qui reste" {
   local f="$REPO/docs/installation.md" p
   ! grep -qF 'que tout se défait avec' "$f" || false
-  for p in "n'existe qu'après le premier" 'Homebrew' 'gh' 'dépôt GitHub' 'configuration git globale' 'identité de ce Mac chez le gestionnaire'; do
+  for p in "n'existe qu'après le premier" 'Homebrew' 'gh' 'dépôt GitHub' 'configuration git globale' 'identité de cette machine chez le gestionnaire'; do
     sed -n '/^\*\*Ton\.\*\*/p' "$f" | grep -qF -- "$p" || { echo "absent de la règle Ton : $p"; return 1; }
   done
 }

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # restaurer.sh : instantané Cockpit autonome. Copié dans chaque instantané par
 # `cockpit backup`, avec les chemins ci-dessous écrits en dur. Ne charge rien du moteur :
-# il doit marcher même si Cockpit est cassé. Outils : bash 3.2, commandes de base de macOS,
-# jq et git.
+# il doit marcher même si Cockpit est cassé. Outils : bash 3.2, commandes de base de macOS
+# (ou de Git Bash sous Windows), jq et git.
 #
 #   restaurer.sh --capturer <motif> [--garder]   remplit l'instantané avec l'état actuel
 #   restaurer.sh --apercu                        ce qui changerait (avant → après), sans rien faire
@@ -19,6 +19,7 @@ STATE=
 PLIST=
 BACKUP_ROOT=
 MACHINE=
+OS=
 
 # launchd et les shells réduits n'ont pas toujours Homebrew dans le PATH.
 PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
@@ -33,7 +34,30 @@ if [ -z "$SNAP" ] || [ -z "$H" ]; then
   err "Ce fichier est le modèle de restaurer.sh, pas un instantané : utilise \`cockpit backup\`."
   exit 2
 fi
-command -v jq >/dev/null 2>&1 || { err "jq introuvable : installe-le (brew install jq) puis relance."; exit 1; }
+# Système de l'instantané (OS, écrit à la copie) et système actuel : jamais de mélange.
+[ -n "$OS" ] || OS=macos
+OS_ACTUEL="${COCKPIT_OS:-}"
+if [ -z "$OS_ACTUEL" ]; then
+  case "$(uname -s 2>/dev/null)" in
+    Darwin) OS_ACTUEL=macos ;;
+    MINGW*|MSYS*|CYGWIN*) OS_ACTUEL=windows ;;
+    *) OS_ACTUEL=inconnu ;;
+  esac
+fi
+if [ "$OS_ACTUEL" != "$OS" ]; then
+  err "Instantané pris sous $OS, impossible à utiliser sous $OS_ACTUEL : rien n'a été modifié."
+  exit 1
+fi
+# Sous Windows, les liens copiés dans l'instantané restent des liens lisibles par Git Bash.
+if [ "$OS" = windows ]; then export MSYS=winsymlinks:sys; fi
+if ! command -v jq >/dev/null 2>&1; then
+  if [ "$OS" = windows ]; then
+    err "jq introuvable : installe-le (winget install -e --id jqlang.jq) puis relance."
+  else
+    err "jq introuvable : installe-le (brew install jq) puis relance."
+  fi
+  exit 1
+fi
 
 # Chemin affiché, avec ~ pour le HOME.
 court() {
@@ -82,7 +106,9 @@ skill_cockpit() {
 # les sous-dossiers gardent des sessions et des accès d'outils, jamais copiés.
 chemins() {
   local d e
-  printf '%s\n' "$H/.claude/CLAUDE.md" "$H/.codex/AGENTS.md" "$H/.codex/config.toml" "$PLIST"
+  printf '%s\n' "$H/.claude/CLAUDE.md" "$H/.codex/AGENTS.md" "$H/.codex/config.toml"
+  # Sous Windows, le lanceur de la tâche est dans le dossier d'état, déjà parcouru plus bas.
+  case "$PLIST" in "$STATE"/*) ;; *) printf '%s\n' "$PLIST" ;; esac
   for d in "$H/.claude/skills" "$H/.codex/skills"; do
     while IFS= read -r e; do
       if [ -L "$e" ] || skill_cockpit "$(basename "$e")"; then printf '%s\n' "$e"; fi
@@ -188,10 +214,10 @@ capturer() {
 
   jq -Rn \
     --arg date "$(date +%Y-%m-%dT%H:%M:%S%z)" --arg motif "$motif" --argjson garder "$garder" \
-    --arg machine "$MACHINE" --arg root "$ROOT" --arg mc "$moteur_commit" \
+    --arg machine "$MACHINE" --arg os "$OS" --arg root "$ROOT" --arg mc "$moteur_commit" \
     --arg profile "$PROFILE" --arg pc "$profil_commit" --arg stash "$stash" '
     def ou_null: if . == "" then null else . end;
-    {version: 1, date: $date, motif: $motif, garder: $garder, machine: ($machine | ou_null),
+    {version: 1, date: $date, motif: $motif, garder: $garder, machine: ($machine | ou_null), os: $os,
      moteur: {chemin: $root, commit: ($mc | ou_null)},
      profil: {chemin: $profile, commit: ($pc | ou_null), stash: ($stash | ou_null)},
      chemins: [inputs | split("\t") | {chemin: (.[1:] | join("\t")), etat: .[0]}]}' \
@@ -479,6 +505,29 @@ retirer() {
 "
 }
 
+# lier <cible> <lien> : sous Windows, un vrai lien si Windows le permet, sinon une jonction pour
+# un dossier, une copie pour un fichier (comme cockpit link).
+lier() {
+  if MSYS=winsymlinks:nativestrict ln -s "$1" "$2" 2>/dev/null; then return 0; fi
+  if [ -d "$1" ]; then
+    cmd //c mklink //J "$(cygpath -w "$2")" "$(cygpath -w "$1")" >/dev/null 2>&1 && return 0
+    warn "Lien $(court "$2") non recréé : lance cockpit link."
+    return 0
+  fi
+  cp -p "$1" "$2"
+}
+
+# marquer_dernier <nom> : ~/.cockpit-backup/dernier désigne cet instantané (jonction sous Windows).
+marquer_dernier() {
+  local d="$BACKUP_ROOT/dernier"
+  if [ "$OS" = windows ]; then
+    if [ -L "$d" ]; then cmd //c rmdir "$(cygpath -w "$d")" >/dev/null 2>&1 || rm -f "$d"; fi
+    lier "$BACKUP_ROOT/$1" "$d"
+  else
+    ln -sfn "$1" "$d"
+  fi
+}
+
 # remettre <état> <copie> <chemin> : la copie de l'instantané, ou rien si le chemin était absent.
 remettre() {
   local e="$1" src="$2" p="$3"
@@ -489,7 +538,11 @@ remettre() {
   retirer "$p"
   [ "$e" != absent ] || return 0
   mkdir -p "$(dirname "$p")"
-  cp -pPR "$src" "$p"
+  if [ "$OS" = windows ] && [ "$e" = lien ]; then
+    lier "$(readlink "$src")" "$p"
+  else
+    cp -pPR "$src" "$p"
+  fi
 }
 
 # remettre_mcp <liste actuelle> : MCP écrits par Cockpit remis (voir mcp_remis). Écriture
@@ -515,6 +568,19 @@ recharger_launchd() {
   local domain try
   if [ -n "${COCKPIT_SKIP_LAUNCHD:-}" ]; then
     warn "Tâche launchd non rechargée (COCKPIT_SKIP_LAUNCHD)."
+    return 0
+  fi
+  if [ -n "${COCKPIT_SKIP_SCHEDULE:-}" ]; then
+    warn "Tâche horaire non rechargée (COCKPIT_SKIP_SCHEDULE)."
+    return 0
+  fi
+  if [ "$OS" = windows ]; then
+    if [ -f "$PLIST" ]; then
+      schtasks //Create //F //SC HOURLY //TN 'Cockpit\pull' //TR "wscript.exe \"$(cygpath -w "$PLIST")\"" >/dev/null 2>&1 \
+        || warn "Tâche planifiée Cockpit\\pull non recréée : lance cockpit setup."
+    else
+      schtasks //Delete //F //TN 'Cockpit\pull' >/dev/null 2>&1 || true
+    fi
     return 0
   fi
   domain="gui/$(id -u)"
@@ -611,7 +677,7 @@ restaurer() {
 
   mkdir -p "$STATE"
   touch "$STATE/pull.suspendu"
-  ln -sfn "$(basename "$AVANT")" "$BACKUP_ROOT/dernier"
+  marquer_dernier "$(basename "$AVANT")"
   PARTIEL=""
 
   ok "Retour à l'instantané $(basename "$SNAP") :"

@@ -1,5 +1,5 @@
 # cockpit setup --questions : prochaine question à poser, en JSON sur une ligne, d'après l'état
-# de ce Mac et les réponses déjà données (options de setup, lues par _setup_parse).
+# de cette machine et les réponses déjà données (options de setup, lues par _setup_parse).
 # Lecture seule : aucun fichier écrit, aucune commande d'un fournisseur qui change un état.
 # Les seuls appels à un fournisseur sont les vérifications que fait déjà setup (session
 # personnelle, jeton du trousseau), jamais dans le bac à sable de Codex.
@@ -51,9 +51,9 @@ _sq_oui_non() {
 }
 
 _sq_profil() {
-  _sq_emit profil choix --profil "Tu crées ton profil Cockpit ou tu reprends celui d'un autre Mac ?" nouveau "$(
-    { _sq_opt nouveau "Créer un profil" "Premier Mac avec Cockpit : un profil neuf est créé dans $(profile_dir)." true
-      _sq_opt cloner "Cloner un profil existant" "Cockpit est déjà installé sur un autre Mac : son dépôt git est cloné ici." false
+  _sq_emit profil choix --profil "Tu crées ton profil Cockpit ou tu reprends celui d'une autre machine ?" nouveau "$(
+    { _sq_opt nouveau "Créer un profil" "Première machine avec Cockpit : un profil neuf est créé dans $(profile_dir)." true
+      _sq_opt cloner "Cloner un profil existant" "Cockpit est déjà installé sur une autre machine : son dépôt git est cloné ici." false
     } | jq -cs .)"
 }
 
@@ -68,7 +68,7 @@ _sq_depot_github() {
   esac
   _sq_oui_non depot_github --depot-github \
     "Sauvegarder ton profil sur GitHub ? Crée le dépôt privé $target sur GitHub et y pousse ton profil." \
-    "Avant : profil seulement sur ce Mac. Après : dépôt privé $target sur GitHub, profil poussé." \
+    "Avant : profil seulement sur cette machine. Après : dépôt privé $target sur GitHub, profil poussé." \
     "Rien n'est créé sur GitHub. cockpit doctor reste rouge tant que le profil n'est pas sauvegardé." \
     oui
 }
@@ -82,7 +82,7 @@ _sq_fournisseur_options() {
       onepassword) label="1Password" desc="Service account limité au coffre de Cockpit, journal d'audit." ;;
       proton) label="Proton Pass" desc="Agent limité au coffre de Cockpit, connexion validée dans le navigateur." ;;
       bitwarden) label="Bitwarden Secrets Manager" desc="Machine account créé dans l'app web Bitwarden, jeton d'accès à saisir." ;;
-      *) label="Trousseau macOS" desc="Un seul Mac et sans journal d'audit." ;;
+      *) label="$(os_secret_label)" desc="Une seule machine et sans journal d'audit." ;;
     esac
     r=false
     [ "$type" != "$1" ] || r=true
@@ -99,7 +99,7 @@ _sq_fournisseur() {
 
 _sq_bws_jeton() {
   local agent
-  agent="$(agent_name 2>/dev/null)" || agent="de ce Mac"
+  agent="$(agent_name 2>/dev/null)" || agent="de cette machine"
   _sq_emit bws_jeton secret --bws-jeton-fichier \
     "Jeton d'accès du machine account $agent (app web Bitwarden, Secrets Manager, Machine accounts, Access tokens). Fais-le saisir par la saisie sécurisée ou par cockpit secret --dialogue --vers-fichier <fichier>, puis passe ce fichier." \
     "" "[]"
@@ -118,7 +118,7 @@ _sq_provider_lib() {
 }
 
 # _sq_onepassword <enregistré> : droit d'écriture, puis connexion personnelle si le service
-# account de ce Mac est à créer.
+# account de cette machine est à créer.
 _sq_onepassword() {
   local agent
   _sq_provider_lib onepassword
@@ -189,7 +189,7 @@ _sq_bitwarden() {
 # n'est pas utilisable (comme setup).
 _setup_questions() {
   local dir file type="" saved=""
-  command -v jq >/dev/null 2>&1 || { say_err "jq absent : lance \`brew install jq\`."; return 3; }
+  command -v jq >/dev/null 2>&1 || { say_err "jq absent : lance \`$(os_pkg_hint jq)\`."; return 3; }
   dir="$(profile_dir)"
   file="$dir/cockpit.json"
   if [ ! -f "$file" ]; then
@@ -200,7 +200,7 @@ _setup_questions() {
     _setup_has profil || { _sq_profil; return; }
     if [ "$SETUP_A_PROFIL" = cloner ]; then
       if ! _setup_has url-profil; then
-        _sq_emit url_profil texte --url-profil "URL du dépôt git de ton profil Cockpit (celui de ton autre Mac)" "" "[]"
+        _sq_emit url_profil texte --url-profil "URL du dépôt git de ton profil Cockpit (celui de ton autre machine)" "" "[]"
         return
       fi
       # Le contenu du profil cloné (fournisseur compris) n'est connu qu'après le clonage :
@@ -209,11 +209,11 @@ _setup_questions() {
       return
     fi
     if [ -z "$(git config --get user.name 2>/dev/null)" ] && ! _setup_has git-nom; then
-      _sq_emit git_nom texte --git-nom "Ton nom pour les commits git de ce Mac (git config --global user.name)" "$(_sq_full_name)" "[]"
+      _sq_emit git_nom texte --git-nom "Ton nom pour les commits git de cette machine (git config --global user.name)" "$(_sq_full_name)" "[]"
       return
     fi
     if [ -z "$(git config --get user.email 2>/dev/null)" ] && ! _setup_has git-email; then
-      _sq_emit git_email texte --git-email "Ton adresse e-mail pour les commits git de ce Mac (git config --global user.email)" "" "[]"
+      _sq_emit git_email texte --git-email "Ton adresse e-mail pour les commits git de cette machine (git config --global user.email)" "" "[]"
       return
     fi
     _setup_has nom || { _sq_emit nom texte --nom "Ton nom (propriétaire du profil)" "$(_sq_full_name)" "[]"; return; }

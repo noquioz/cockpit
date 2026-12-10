@@ -16,8 +16,46 @@ setup_sandbox() {
   # Dossiers de Homebrew ajoutés au PATH par lib/common.sh : aucun dans les tests, pour que les
   # PATH réduits restent réduits (outils du vrai Homebrew jamais trouvés).
   export COCKPIT_BREW_PATH=""
+  # Système simulé : macOS par défaut, quel que soit l'OS qui lance les tests (use_os windows).
+  export COCKPIT_OS=macos
   export STUB_LOG="$BATS_TEST_TMPDIR/stub.log"
   : > "$STUB_LOG"
+}
+
+# use_os windows : simule Windows (Git Bash). Dossiers d'état sous un LOCALAPPDATA du bac à
+# sable, nom de machine Windows, cygpath factice (-u : identité, -w : C:\fake\<chemin>).
+use_os() {
+  export COCKPIT_OS="$1"
+  if [ "$1" = windows ]; then
+    export LOCALAPPDATA="$BATS_TEST_TMPDIR/AppData/Local"
+    export COMPUTERNAME=DESKTOP-AB12CD
+    export COCKPIT_WIN_TOOL_PATH=""
+    mkdir -p "$LOCALAPPDATA"
+    stub cygpath 'if [ "$1" = -w ]; then printf "%s%s\n" "C:\\fake\\" "$2"; else printf "%s\n" "$2"; fi'
+  fi
+}
+
+# stub_powershell : powershell.exe factice. Les arguments sont journalisés dans $STUB_LOG, jamais
+# l'entrée standard. credman.ps1 range chaque cible dans un fichier de $BATS_TEST_TMPDIR/credman,
+# dialog.ps1 répond $STUB_DIALOG (« Tvaleur », « L » ou « C »), les autres scripts réussissent.
+stub_powershell() {
+  stub powershell.exe '
+echo "powershell $*" >> "$STUB_LOG"
+while [ $# -gt 0 ] && [ "$1" != -File ]; do shift; done
+script="$(basename "${2//\\//}")"; shift 2
+d="$BATS_TEST_TMPDIR/credman"; mkdir -p "$d"
+case "$script" in
+  credman.ps1)
+    f="$d/$(printf "%s" "$2" | tr ":/" "__")"
+    case "$1" in
+      put) v="$(cat; printf x)"; v="${v%x}"; [ -n "$v" ] || exit 1; printf "%s" "$v" > "$f" ;;
+      get) [ -f "$f" ] || exit 3; cat "$f" ;;
+      has) [ -f "$f" ] || exit 3 ;;
+      del) [ -f "$f" ] || exit 3; rm -f "$f" ;;
+    esac ;;
+  dialog.ps1) printf "%s" "${STUB_DIALOG:-C}" ;;
+esac
+exit 0'
 }
 
 # add_skill <nom> : crée un skill minimal dans la racine factice.

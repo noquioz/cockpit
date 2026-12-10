@@ -34,8 +34,8 @@ export N8N_URL="$url"
 # CLI et dépendances aux versions verrouillées (package-lock.json), installés une
 # fois par version, sans que la clé soit visible des installateurs.
 skill="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-version="$(shasum -a 256 "$skill/package-lock.json" | cut -c1-16)"
-dir="$HOME/Library/Application Support/cockpit/n8n-cli/$version"
+version="$(os_sha256 "$skill/package-lock.json" | cut -c1-16)"
+dir="$COCKPIT_STATE_DIR/n8n-cli/$version"
 if [ ! -x "$dir/node_modules/.bin/n8n-cli" ]; then
   tmp="$(mktemp -d)"
   cp "$skill/package.json" "$skill/package-lock.json" "$tmp/"

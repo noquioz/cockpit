@@ -38,6 +38,7 @@
   {
     "id": "google",
     "type": "skill",
+    "os": ["macos"],
     "signals": { "apps": ["Google Drive"], "brew": [], "cli": ["gwscli"], "mcp": ["google-workspace", "gmail", "google-calendar", "google-drive"] },
     "auth_check": null,
     "secrets": ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],

@@ -1,4 +1,4 @@
-# cockpit sync "<message>" : publie le profil et récupère les changements de l'autre Mac.
+# cockpit sync "<message>" : publie le profil et récupère les changements de l'autre machine.
 # cockpit sync --moteur "<message>" : même chose pour le moteur.
 # shellcheck shell=bash
 
@@ -89,7 +89,7 @@ _sync_repo() {
     published=1
   fi
   if ! git -C "$root" rev-parse '@{u}' >/dev/null 2>&1; then
-    say_warn "$title sans dépôt distant : changements gardés sur ce Mac, rien n'est sauvegardé ailleurs."
+    say_warn "$title sans dépôt distant : changements gardés sur cette machine, rien n'est sauvegardé ailleurs."
     say_ok "$title : enregistré localement."
     return 0
   fi
@@ -101,7 +101,7 @@ _sync_repo() {
     if _git_busy "$root"; then
       conflicts="$(git -C "$root" diff --name-only --diff-filter=U | tr '\n' ' ' | sed 's/ $//')"
       git -C "$root" rebase --abort
-      say_err "$title : conflit avec les changements de l'autre Mac sur : ${conflicts}. Rien n'a été publié, à résoudre à la main."
+      say_err "$title : conflit avec les changements de l'autre machine sur : ${conflicts}. Rien n'a été publié, à résoudre à la main."
     else
       say_err "$title : mise à jour depuis le dépôt distant impossible, rien n'a été publié."
     fi
@@ -119,9 +119,9 @@ _sync_repo() {
     fi
     if ! git -C "$root" push -q 2>/dev/null; then
       if [ "$label" = moteur ]; then
-        say_err "Moteur : push refusé par le dépôt distant (pas de droits d'écriture). Le commit reste sur ce Mac. Pour proposer ce changement, crée un fork du moteur (gh repo fork --remote), pousse dessus puis ouvre une pull request (gh pr create)."
+        say_err "Moteur : push refusé par le dépôt distant (pas de droits d'écriture). Le commit reste sur cette machine. Pour proposer ce changement, crée un fork du moteur (gh repo fork --remote), pousse dessus puis ouvre une pull request (gh pr create)."
       else
-        say_err "Profil : push refusé par le dépôt distant. Le commit reste sur ce Mac, vérifie tes droits sur ce dépôt."
+        say_err "Profil : push refusé par le dépôt distant. Le commit reste sur cette machine, vérifie tes droits sur ce dépôt."
       fi
       return 1
     fi

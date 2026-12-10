@@ -1,4 +1,4 @@
-# cockpit doctor : état de Cockpit sur ce Mac.
+# cockpit doctor : état de Cockpit sur cette machine.
 # shellcheck shell=bash
 
 _DOCTOR_FAILED=0
@@ -10,13 +10,14 @@ _check_links() {
   while IFS="$(printf '\t')" read -r name path; do
     [ -n "$name" ] || continue
     for tool in .claude .codex; do
-      [ "$(readlink "$HOME/$tool/skills/$name" 2>/dev/null)" = "$path" ] \
+      [ "$(os_link_target "$HOME/$tool/skills/$name" 2>/dev/null)" = "$path" ] \
         || missing="$missing $tool/skills/$name"
     done
   done < <(active_skills)
   [ -f "$generated" ] || missing="$missing $generated"
   for tool in .claude/CLAUDE.md .codex/AGENTS.md; do
-    [ "$(readlink "$HOME/$tool" 2>/dev/null)" = "$generated" ] || missing="$missing $tool"
+    { [ "$(os_link_target "$HOME/$tool" 2>/dev/null)" = "$generated" ] \
+      && [ "$(os_link_state "$HOME/$tool" "$generated")" = ok ]; } || missing="$missing $tool"
   done
   if [ -n "$missing" ]; then
     _red "Liens manquants ou incorrects :$missing. Lance \`cockpit link\`."
@@ -36,13 +37,23 @@ _check_sync_log() {
     "") say_warn "$title : aucune synchronisation enregistrée pour l'instant." 2>&1 ;;
     *" $label ERREUR "*) _red "$title : dernière synchronisation en échec : ${last#* ERREUR }" ;;
     *)
-      when="$(date -j -f %Y-%m-%dT%H:%M:%S "${last%% *}" +%s 2>/dev/null || echo 0)"
+      when="$(os_epoch %Y-%m-%dT%H:%M:%S "${last%% *}" || echo 0)"
       if [ $(( $(date +%s) - when )) -gt 86400 ]; then
         say_warn "$title : aucune synchronisation réussie depuis plus de 24 h (dernière : ${last%% *}). Lance \`cockpit pull\`." 2>&1
       else
         say_ok "$title : dernière synchronisation ${last%% *}"
       fi ;;
   esac
+}
+
+# _check_eol <racine> <libellé> : fichiers en CRLF dans le dépôt ou sur le disque (bash refuse
+# les « \r », la synchronisation entre macOS et Windows doit rester en LF).
+_check_eol() {
+  local root="$1" label="$2" bad
+  own_repo "$root" || return 0
+  bad="$(git -C "$root" ls-files --eol 2>/dev/null \
+    | awk -F'\t' '$1 ~ /^i\/crlf/ || ($1 ~ /w\/crlf/ && $1 !~ /eol=crlf/) { n++ } END { print n + 0 }')"
+  [ "$bad" -eq 0 ] || _red "$(_sync_title "$label") : $bad fichier(s) avec des fins de ligne Windows. Lance \`cockpit setup\`, puis \`$(_sync_cmd "$label") \"fins de ligne\"\`."
 }
 
 # _check_repo_state <racine> <libellé> : changements ou commits locaux non publiés.
@@ -63,44 +74,47 @@ _check_repo_state() {
 _check_sync() {
   # launchd ne connaît pas le HOME : en essai isolé, une tâche chargée est celle de la
   # vraie installation, pas celle de l'essai.
-  if [ -n "${COCKPIT_SKIP_LAUNCHD:-}" ]; then
-    say_warn "Synchronisation horaire non installée (COCKPIT_SKIP_LAUNCHD)." 2>&1
-  elif launchctl list ch.cockpit.pull >/dev/null 2>&1; then
-    say_ok "Synchronisation horaire (launchd)"
+  local skip
+  if skip="$(schedule_skipped)"; then
+    say_warn "Synchronisation horaire non installée ($skip)." 2>&1
+  elif os_schedule_status; then
+    say_ok "Synchronisation horaire ($(os_schedule_label))"
   else
-    _red "Tâche launchd ch.cockpit.pull absente : lance \`cockpit setup\`."
+    _red "$(os_schedule_missing_msg)"
   fi
   if [ -e "$PULL_SUSPENDED" ]; then
     say_warn "Mises à jour suspendues depuis un retour arrière : cockpit pull --reprendre" 2>&1
   fi
   _check_sync_log moteur
   _check_sync_log profil
+  _check_eol "$(cockpit_root)" moteur
+  _check_eol "$(profile_dir)" profil
   _check_repo_state "$(cockpit_root)" moteur
   _check_repo_state "$(profile_dir)" profil
 }
 
 # _check_backup : le profil doit avoir un distant et ne pas garder de commit non poussé
-# plus de 7 jours. Avertit si le fournisseur ne garde les valeurs que sur ce Mac.
+# plus de 7 jours. Avertit si le fournisseur ne garde les valeurs que sur cette machine.
 _check_backup() {
   local profile oldest
   profile="$(profile_dir)"
   # Profil absent : déjà signalé par provider_load.
   [ -f "$profile/cockpit.json" ] || return 0
   if ! own_repo "$profile"; then
-    _red "Profil hors de git : rien n'est sauvegardé hors de ce Mac. Lance \`cockpit setup\`."
+    _red "Profil hors de git : rien n'est sauvegardé hors de cette machine. Lance \`cockpit setup\`."
   elif ! git -C "$profile" rev-parse '@{u}' >/dev/null 2>&1; then
-    _red "Profil sans dépôt distant : rien n'est sauvegardé hors de ce Mac. Ajoute un dépôt privé (git -C \"$profile\" remote add origin <url>, puis git push -u origin main)."
+    _red "Profil sans dépôt distant : rien n'est sauvegardé hors de cette machine. Ajoute un dépôt privé (git -C \"$profile\" remote add origin <url>, puis git push -u origin main)."
   else
     oldest="$(git -C "$profile" log '@{u}..HEAD' --format=%ct | tail -n 1)"
     if [ -n "$oldest" ] && [ $(( $(date +%s) - oldest )) -gt 604800 ]; then
-      _red "Profil : des commits ne sont pas poussés depuis plus de 7 jours, ils ne sont sauvegardés que sur ce Mac. Lance \`cockpit sync\`."
+      _red "Profil : des commits ne sont pas poussés depuis plus de 7 jours, ils ne sont sauvegardés que sur cette machine. Lance \`cockpit sync\`."
     else
       say_ok "Profil sauvegardé sur son dépôt distant"
     fi
   fi
   if declare -F provider_capabilities >/dev/null \
     && provider_capabilities | grep -qx 'multi_machine=non'; then
-    say_warn "Les valeurs des secrets n'existent que sur ce Mac : c'est une solution de départ. En cas de perte du Mac, \`cockpit doctor --secrets\` liste les éléments à recréer." 2>&1
+    say_warn "Les valeurs des secrets n'existent que sur cette machine : c'est une solution de départ. En cas de perte de la machine, \`cockpit doctor --secrets\` liste les éléments à recréer." 2>&1
   fi
   return 0
 }
@@ -120,7 +134,7 @@ _check_machines() {
   done
   provider="$(jq -r '.provider.type // empty' "$(profile_dir)/cockpit.json" 2>/dev/null || true)"
   if [ "$provider" = keychain ] && [ "$count" -gt 1 ]; then
-    say_warn "Plusieurs appareils sont inscrits mais le trousseau ne sert qu'un seul Mac : choisis un fournisseur de secrets multi-appareils (proton, onepassword ou bitwarden)." 2>&1
+    say_warn "Plusieurs appareils sont inscrits mais le trousseau ne sert qu'une seule machine : choisis un fournisseur de secrets multi-appareils (proton, onepassword ou bitwarden)." 2>&1
   fi
   return 0
 }

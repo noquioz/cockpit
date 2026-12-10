@@ -1,4 +1,4 @@
-# Adaptateur 1Password : service account de ce Mac (identité machine), coffre provider.vault.
+# Adaptateur 1Password : service account de cette machine (identité machine), coffre provider.vault.
 # Chargé par provider_load (lib/provider.sh). Interface décrite dans lib/provider.sh.
 # Le jeton du service account est rangé dans le trousseau (service cockpit-onepassword-sa,
 # compte = agent_name). Il n'est placé que dans l'environnement du processus op, jamais
@@ -44,7 +44,7 @@ _op_load_token() {
     36) return 3 ;;
   esac
   _OP_TOKEN=""
-  say_err "Mac non initialisé : aucun jeton de service account pour $agent dans le trousseau. Lance \`cockpit setup\`."
+  say_err "Machine non initialisée : aucun jeton de service account pour $agent dans le coffre local ($(os_secret_label)). Lance \`cockpit setup\`."
   return 3
 }
 
@@ -145,7 +145,7 @@ provider_store() {
         fields: [{id: "notesPlain", type: "STRING", purpose: "NOTES", label: "notesPlain", value: env.COCKPIT_NOTE},
                  {id: $field, type: "CONCEALED", label: $field, value: .}]}' \
     | _op item create --vault "$vault" - >/dev/null 2>&1 \
-    || { say_err "Écriture refusée par 1Password : le service account de ce Mac n'a pas le droit write_items sur le coffre « $vault » (ou le réseau est indisponible). Crée l'élément dans l'app 1Password : coffre « $vault », titre « $item », champ masqué « $field »."; return 1; }
+    || { say_err "Écriture refusée par 1Password : le service account de cette machine n'a pas le droit write_items sur le coffre « $vault » (ou le réseau est indisponible). Crée l'élément dans l'app 1Password : coffre « $vault », titre « $item », champ masqué « $field »."; return 1; }
   if [ -n "$old" ]; then
     while read -r id; do
       _op item delete "$id" --vault "$vault" --archive >/dev/null 2>&1 </dev/null || status=1
@@ -193,7 +193,7 @@ _op_check_single() {
 
 provider_install() {
   _op_unsandboxed || return 6
-  command -v op >/dev/null 2>&1 || brew install --cask 1password-cli
+  command -v op >/dev/null 2>&1 || os_pkg_install op
 }
 
 _op_ensure_personal_session() {
@@ -207,7 +207,7 @@ _op_ensure_personal_session() {
   return 3
 }
 
-# Droits du service account de ce Mac, notés à sa création (rien de secret) : renew les
+# Droits du service account de cette machine, notés à sa création (rien de secret) : renew les
 # reprend par défaut. Absent si le service account a été créé par une version antérieure.
 _op_perms_file() { printf '%s\n' "$COCKPIT_STATE_DIR/onepassword-droits"; }
 
@@ -240,7 +240,7 @@ _op_ask_write() {
   esac
 }
 
-# _op_create_sa <coffre> [renew] : crée le service account de ce Mac et range son jeton dans
+# _op_create_sa <coffre> [renew] : crée le service account de cette machine et range son jeton dans
 # le trousseau, sans l'afficher. Avec renew, les droits actuels sont proposés par défaut.
 _op_create_sa() {
   local vault="$1" mode="${2:-}" agent perms="read_items" token current="" answer
@@ -266,12 +266,12 @@ _op_create_sa() {
     *[\"\\[:space:]]*) say_err "Jeton 1Password au format inattendu : rien n'a été enregistré."; return 1 ;;
   esac
   printf '%s' "$token" | keychain_put "$OP_KEYCHAIN_SERVICE" "$agent" 2>/dev/null || {
-    say_err "Le jeton de $agent n'a pas pu être enregistré dans le trousseau."
+    say_err "Le jeton de $agent n'a pas pu être enregistré dans le coffre local ($(os_secret_label))."
     return 1
   }
   _OP_TOKEN=""
   mkdir -p "$COCKPIT_STATE_DIR" && printf '%s\n' "$perms" > "$(_op_perms_file)" \
-    || say_warn "Droits du service account non notés sur ce Mac : \`cockpit renew\` les redemandera."
+    || say_warn "Droits du service account non notés sur cette machine : \`cockpit renew\` les redemandera."
   say_ok "Service account $agent prêt (coffre « $vault », $perms, valable 1 an)."
 }
 
@@ -320,7 +320,7 @@ provider_doctor() {
   _OP_DOCTOR_FAILED=0
   _op_unsandboxed 2>&1 || return 1
   if ! command -v op >/dev/null 2>&1; then
-    _op_red "op absent : lance \`brew install --cask 1password-cli\`."
+    _op_red "op absent : lance \`$(os_pkg_hint op)\`."
     return 1
   fi
   agent="$(agent_name)"

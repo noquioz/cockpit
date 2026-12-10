@@ -170,7 +170,7 @@ provider_load; printf donnee | provider_run "$1" -- sh -c "cat > \"\$CONTRACT_OU
   [ "$(cat "$CONTRACT_OUT")" = donnee ]
 }
 
-@test "session : Mac non initialisé, code 3 sans appel à op" {
+@test "session : Machine non initialisée, code 3 sans appel à op" {
   rm -f "$FAKE_KC/cockpit-onepassword-sa@cockpit-testmac"
   _contract_env 'DEMO_TOKEN=cockpit://demo-test/token'
   provider_call provider_run "$CONTRACT_ENV" -- true
@@ -323,7 +323,7 @@ provider_load; printf donnee | provider_run "$1" -- sh -c "cat > \"\$CONTRACT_OU
 
 OP_PERMS_FILE_REL="Library/Application Support/cockpit/onepassword-droits"
 
-@test "setup : droits du service account notés sur ce Mac" {
+@test "setup : droits du service account notés sur cette machine" {
   rm -f "$FAKE_KC/cockpit-onepassword-sa@cockpit-testmac"
   touch "$BATS_TEST_TMPDIR/personal-session"
   printf 'oui\n' > "$BATS_TEST_TMPDIR/reponse"
