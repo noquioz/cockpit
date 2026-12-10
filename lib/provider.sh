@@ -41,7 +41,7 @@ provider_load() {
   local file type
   file="$(profile_dir)/cockpit.json"
   [ -f "$file" ] || { _provider_unset "$file manque"; return 3; }
-  command -v jq >/dev/null 2>&1 || { say_err "jq absent : lance \`brew install jq\`."; return 3; }
+  command -v jq >/dev/null 2>&1 || { say_err "jq absent : lance \`$(os_pkg_hint jq)\`."; return 3; }
   # Structure vérifiée d'abord : les lectures suivantes ne peuvent plus faire échouer jq.
   if ! jq -e 'type == "object"
       and ((.provider // {}) | type == "object")

@@ -165,3 +165,91 @@ os_schedule_remove() {
   fi
   rm -f "$_OS_VBS"
 }
+
+# --- PowerShell ---------------------------------------------------------------
+# os_powershell <script de lib/os/windows> [arguments…] : lance un script fixe du moteur, sans
+# profil ni changement de la stratégie d'exécution de la machine.
+os_powershell() {
+  local script="$1"
+  shift
+  if ! command -v powershell.exe >/dev/null 2>&1; then
+    say_err "PowerShell introuvable (powershell.exe) : il est fourni avec Windows, vérifie le PATH."
+    return 1
+  fi
+  powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
+    -File "$(cygpath -w "$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)/windows/$script")" "$@"
+}
+
+# --- Paquets (winget) ---------------------------------------------------------
+BATS_VERSION_WIN=v1.11.1
+
+_os_winget_id() {
+  case "$1" in
+    jq) echo jqlang.jq ;;
+    rg) echo BurntSushi.ripgrep.MSVC ;;
+    fd) echo sharkdp.fd ;;
+    gh) echo GitHub.cli ;;
+    git) echo Git.Git ;;
+    pass-cli) echo Proton.ProtonPass.CLI ;;
+    op) echo AgileBits.1Password.CLI ;;
+    *) say_err "Outil inconnu pour l'installation : $1."; return 2 ;;
+  esac
+}
+
+# bats n'est pas sur winget : clone de la version épinglée, lien dans le dossier des lanceurs.
+_os_install_bats() {
+  local dir="$COCKPIT_STATE_DIR/bats"
+  [ -x "$dir/bin/bats" ] || [ -f "$dir/bin/bats" ] \
+    || git clone -q --depth 1 --branch "$BATS_VERSION_WIN" https://github.com/bats-core/bats-core "$dir" \
+    || { say_err "Clonage de bats impossible."; return 1; }
+  mkdir -p "$COCKPIT_STATE_DIR/bin"
+  printf '#!/usr/bin/env bash\nexec "%s/bin/bats" "$@"\n' "$dir" > "$COCKPIT_STATE_DIR/bin/bats"
+  chmod +x "$COCKPIT_STATE_DIR/bin/bats"
+}
+
+os_pkg_install() {
+  local t id
+  for t in "$@"; do
+    if [ "$t" = bats ]; then
+      _os_install_bats || return
+      continue
+    fi
+    id="$(_os_winget_id "$t")" || return
+    if ! command -v winget >/dev/null 2>&1; then
+      say_err "winget est absent : installe « App Installer » depuis le Microsoft Store, puis relance."
+      return 1
+    fi
+    winget install -e --id "$id" --accept-source-agreements --accept-package-agreements \
+      || { say_err "winget n'a pas pu installer $id."; return 1; }
+  done
+  os_add_tool_paths
+}
+
+os_pkg_hint() {
+  local id
+  id="$(_os_winget_id "$1")" || return
+  printf 'winget install -e --id %s\n' "$id"
+}
+
+# --- Lanceurs pour PowerShell -------------------------------------------------
+_OS_LAUNCH_DIR="$COCKPIT_STATE_DIR/bin"
+
+# _os_cmd <fichier> <ligne de commande> : lanceur .cmd en CRLF.
+_os_cmd() { printf '@echo off\r\n%s\r\n' "$2" > "$1"; }
+
+os_install_launchers() {
+  local bash root
+  bash="$(os_bash_path)"
+  root="$(cockpit_root)"
+  mkdir -p "$_OS_LAUNCH_DIR"
+  _os_cmd "$_OS_LAUNCH_DIR/cockpit.cmd" "\"$bash\" \"$root/bin/cockpit\" %*"
+  _os_cmd "$_OS_LAUNCH_DIR/with-secrets.cmd" "\"$bash\" \"$root/skills/secrets/scripts/with-secrets\" %*"
+  _os_cmd "$_OS_LAUNCH_DIR/cockpit-bash.cmd" "\"$bash\" -c %*"
+  os_powershell path.ps1 add "$(cygpath -w "$_OS_LAUNCH_DIR")" \
+    || say_warn "Dossier des lanceurs non ajouté au PATH : ajoute $(cygpath -w "$_OS_LAUNCH_DIR") à ton PATH."
+}
+
+os_remove_launchers() {
+  rm -f "$_OS_LAUNCH_DIR/cockpit.cmd" "$_OS_LAUNCH_DIR/with-secrets.cmd" "$_OS_LAUNCH_DIR/cockpit-bash.cmd"
+  os_powershell path.ps1 remove "$(cygpath -w "$_OS_LAUNCH_DIR")" >/dev/null 2>&1 || true
+}

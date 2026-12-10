@@ -91,3 +91,38 @@ os_schedule_remove() {
   fi
   rm -f "$_OS_PLIST"
 }
+
+# --- Paquets (Homebrew) -------------------------------------------------------
+# _os_brew_name <outil> : « formule » ou « --cask nom ». Code 2 si l'outil est inconnu.
+_os_brew_name() {
+  case "$1" in
+    jq|fd|gh|git) printf '%s\n' "$1" ;;
+    rg) echo ripgrep ;;
+    bats) echo bats-core ;;
+    pass-cli) echo proton-pass-cli ;;
+    op) echo "--cask 1password-cli" ;;
+    *) say_err "Outil inconnu pour l'installation : $1."; return 2 ;;
+  esac
+}
+
+# os_pkg_install <outil…> : installe les outils (noms de Cockpit : jq rg fd bats gh git pass-cli op).
+# Les formules partent en une seule commande, chaque cask à part.
+os_pkg_install() {
+  local t n formulas=""
+  for t in "$@"; do
+    n="$(_os_brew_name "$t")" || return
+    case "$n" in
+      --cask*) brew install $n || return ;;
+      *) formulas="$formulas $n" ;;
+    esac
+  done
+  # shellcheck disable=SC2086
+  [ -z "$formulas" ] || brew install $formulas
+}
+
+# os_pkg_hint <outil> : commande à proposer à l'utilisateur.
+os_pkg_hint() { printf 'brew install %s\n' "$(_os_brew_name "$1")"; }
+
+# os_install_launchers / os_remove_launchers : lanceurs pour PowerShell, rien sous macOS.
+os_install_launchers() { :; }
+os_remove_launchers() { :; }

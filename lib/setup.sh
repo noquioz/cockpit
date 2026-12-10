@@ -101,11 +101,11 @@ _setup_parse() {
 
 _install_tools() {
   local missing="" tool
-  for tool in jq:jq rg:ripgrep fd:fd bats:bats-core; do
-    command -v "${tool%%:*}" >/dev/null 2>&1 || missing="$missing ${tool#*:}"
+  for tool in jq rg fd bats; do
+    command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
   done
   # shellcheck disable=SC2086
-  [ -z "$missing" ] || brew install $missing
+  [ -z "$missing" ] || os_pkg_install $missing
 }
 
 # _setup_ask [option] <question> : affiche la question, puis la réponse lue (vide si rien n'est
@@ -173,7 +173,7 @@ _setup_offer_remote() {
     -*|*[!A-Za-z0-9._-]*) say_err "Nom de dépôt invalide : $name. Aucun dépôt créé."; return 0 ;;
   esac
   if ! command -v gh >/dev/null 2>&1; then
-    say_warn "gh absent : installe-le (brew install gh, puis gh auth login) et crée le dépôt toi-même."
+    say_warn "gh absent : installe-le ($(os_pkg_hint gh), puis gh auth login) et crée le dépôt toi-même."
     return 0
   fi
   if gh repo create "$name" --private --source "$dir" --push; then
@@ -368,6 +368,7 @@ _setup_apply() {
   provider_install || return
   provider_setup || return
   _link_apply
+  os_install_launchers
   install_schedule
   cmd_doctor || rc="$SETUP_DOCTOR_RED"
   return "$rc"

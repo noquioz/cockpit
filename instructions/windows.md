@@ -1,6 +1,8 @@
 # Cette machine : Windows
 
-- Cockpit tourne dans Git Bash. Ses commandes et les scripts des skills sont en bash.
-- Depuis PowerShell : `cockpit <commande>` et `with-secrets <service> -- <commande>` passent par les lanceurs de Cockpit (dans le `PATH`), et un script de skill se lance par `bash <chemin>`, par exemple `with-secrets notion -- bash ~/Cockpit/catalog/notion/scripts/notion.sh whoami`.
-- Dans Git Bash : les chemins s'écrivent `~/Cockpit/…` ou `/c/Users/…`, jamais `C:\…`.
+- Cockpit tourne dans Git Bash : ses commandes et les scripts des skills sont en bash. Dans Git Bash, les chemins s'écrivent `~/Cockpit/…` ou `/c/Users/…`, jamais `C:\…`.
+- Depuis PowerShell, trois lanceurs sont dans le `PATH` :
+  - `cockpit <commande>` pour `~/Cockpit/bin/cockpit`,
+  - `with-secrets <service> -- <commande>`,
+  - `cockpit-bash '<commande bash>'` pour tout le reste, par exemple `cockpit-bash '~/Cockpit/skills/secrets/scripts/with-secrets notion -- ~/Cockpit/catalog/notion/scripts/notion.sh whoami'`.
 - Les paquets s'installent par `winget`, pas par Homebrew.

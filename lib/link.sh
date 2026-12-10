@@ -143,7 +143,7 @@ _link_profile_ready() {
     return 3
   fi
   if ! command -v jq >/dev/null 2>&1; then
-    say_err "jq absent : lance \`brew install jq\`. Rien n'a été modifié."
+    say_err "jq absent : lance \`$(os_pkg_hint jq)\`. Rien n'a été modifié."
     return 3
   fi
   if ! jq -e 'type == "object" and ((.skills // []) | type == "array")' "$file" >/dev/null 2>&1; then

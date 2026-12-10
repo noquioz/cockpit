@@ -68,6 +68,7 @@ cmd_uninstall() {
   fi
   backup_take uninstall --garder || return
   os_schedule_remove
+  os_remove_launchers
   while IFS= read -r link; do
     [ -n "$link" ] || continue
     os_link_remove "$link"

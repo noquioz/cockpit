@@ -189,7 +189,7 @@ _sq_bitwarden() {
 # n'est pas utilisable (comme setup).
 _setup_questions() {
   local dir file type="" saved=""
-  command -v jq >/dev/null 2>&1 || { say_err "jq absent : lance \`brew install jq\`."; return 3; }
+  command -v jq >/dev/null 2>&1 || { say_err "jq absent : lance \`$(os_pkg_hint jq)\`."; return 3; }
   dir="$(profile_dir)"
   file="$dir/cockpit.json"
   if [ ! -f "$file" ]; then
