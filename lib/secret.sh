@@ -54,7 +54,7 @@ cmd_secret() {
   fi
   if [ -z "$tofile" ]; then
     case "$item" in
-      ""|-*|*[!a-z0-9-]*) say_err "Nom d'élément invalide : « $item » (minuscules, chiffres, tirets)."; return 2 ;;
+      ""|-*|*[!abcdefghijklmnopqrstuvwxyz0123456789-]*) say_err "Nom d'élément invalide : « $item » (minuscules, chiffres, tirets)."; return 2 ;;
     esac
     case "$field" in
       ""|*[!A-Za-z0-9_]*) say_err "Nom de champ invalide : « $field »."; return 2 ;;

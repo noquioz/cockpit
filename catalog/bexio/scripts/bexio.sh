@@ -23,7 +23,7 @@ fi
 
 token=""
 case "$account" in
-  ""|-*|*-|*[!a-z0-9-]*) ;;
+  ""|-*|*-|*[!abcdefghijklmnopqrstuvwxyz0123456789-]*) ;;
   *)
     var="BEXIO_TOKEN_$(printf '%s' "$account" | tr 'a-z-' 'A-Z_')"
     token="${!var:-}" ;;

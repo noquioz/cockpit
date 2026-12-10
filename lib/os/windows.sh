@@ -136,10 +136,14 @@ os_schedule_install() {
   esac
   template="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)/windows/pull.vbs.template"
   content="$(cat "$template")"
-  content="${content//__BASH__/$(os_bash_path)}"
+  # bash 5.2 et plus lirait « & » du remplacement comme le motif trouvé (sans effet en 3.2).
+  shopt -u patsub_replacement 2>/dev/null || true
+  local bash_exe cockpit="$root/bin/cockpit" log="$LOG_DIR/pull-tache.log"
+  bash_exe="$(os_bash_path)"
+  content="${content//__BASH__/$bash_exe}"
   content="${content//__ROOT__/$root}"
-  content="${content//__COCKPIT__/$root/bin/cockpit}"
-  content="${content//__LOG__/$LOG_DIR/pull-tache.log}"
+  content="${content//__COCKPIT__/$cockpit}"
+  content="${content//__LOG__/$log}"
   mkdir -p "$COCKPIT_STATE_DIR" "$LOG_DIR"
   # UTF-16LE avec BOM : sans BOM, WSH lit le .vbs dans la page de code ANSI (chemin accentué).
   { printf '\377\376'; printf '%s\n' "$content" | sed 's/$/\r/' | iconv -f UTF-8 -t UTF-16LE; } > "$_OS_VBS"
@@ -347,7 +351,7 @@ os_secret_dialog() {
   fi
   while :; do
     rc=0
-    out="$(os_powershell dialog.ps1 "$titre" "$lien" </dev/null 2>/dev/null)" || rc=$?
+    out="$(os_powershell dialog.ps1 -Titre "$titre" -Lien "$lien" </dev/null 2>/dev/null)" || rc=$?
     case "$rc:$out" in
       0:T*) SECRET_VALUE="${out#T}"; out=""; return 0 ;;
       0:L) os_open_url "$lien" ;;

@@ -40,7 +40,7 @@ _backup_script() {
 # _backup_motif_ok <motif> : lettres minuscules, chiffres et tirets, sinon message et code 2.
 _backup_motif_ok() {
   case "${1:-}" in
-    ""|*[!a-z0-9-]*)
+    ""|*[!abcdefghijklmnopqrstuvwxyz0123456789-]*)
       say_err "Motif invalide : « ${1:-} » (lettres minuscules, chiffres et tirets)."
       return 2 ;;
   esac

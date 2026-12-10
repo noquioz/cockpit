@@ -69,7 +69,7 @@ libs() {
   add_profile keychain
   STUB_DIALOG='Tvaleur saisie' run "$COCKPIT" secret demo --dialogue --titre "Jeton démo"
   [ "$status" -eq 0 ]
-  grep -q "dialog.ps1 Jeton démo" "$STUB_LOG"
+  grep -q "dialog.ps1 -Titre Jeton démo" "$STUB_LOG"
   [ "$(cat "$BATS_TEST_TMPDIR"/credman/cockpit_cockpit-secret_demo_token | base64 --decode)" = "valeur saisie" ]
   [[ "$output" != *"valeur saisie"* ]]
 }
@@ -80,6 +80,14 @@ libs() {
   [ "$status" -ne 0 ]
   [[ "$output" == *"Saisie annulée"* ]]
   [ ! -e "$BATS_TEST_TMPDIR/credman/cockpit_cockpit-secret_demo_token" ]
+}
+
+# PowerShell 5.1 lit un .ps1 sans BOM dans la page de code ANSI : hors commentaires, rien que de
+# l'ASCII.
+@test "scripts PowerShell : ASCII hors commentaires" {
+  local hits
+  hits="$(grep -v '^[[:space:]]*#' "$REPO"/lib/os/windows/*.ps1 | tr -d '\r' | LC_ALL=C grep '[^ -~]' || true)"
+  [ -z "$hits" ] || { printf '%s\n' "$hits"; return 1; }
 }
 
 # Un bloc GetNewClosure() écrit $script:… dans son propre module, jamais lu après ShowDialog :

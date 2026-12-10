@@ -26,7 +26,7 @@ google_home() {
   local account="$1" list principal
   list="$(google_accounts)" || return 7
   case "$account" in
-    ""|-*|*[!a-z0-9-]*) ;;
+    ""|-*|*[!abcdefghijklmnopqrstuvwxyz0123456789-]*) ;;
     *)
       if printf '%s\n' "$list" | grep -qxF -- "$account"; then
         principal="$(google_principal)" || return 7

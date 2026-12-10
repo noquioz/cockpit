@@ -36,6 +36,14 @@ sched() {
   tail -c +3 "$LOCALAPPDATA/cockpit/pull.vbs" | iconv -f UTF-16LE -t UTF-8 | grep -qF "Jérôme/Cockpit/bin/cockpit"
 }
 
+@test "windows : « & » dans un chemin gardé tel quel dans le lanceur .vbs" {
+  export COCKPIT_ROOT="$BATS_TEST_TMPDIR/a&b/Cockpit"
+  mkdir -p "$COCKPIT_ROOT"
+  sched install_schedule
+  [ "$status" -eq 0 ]
+  tail -c +3 "$LOCALAPPDATA/cockpit/pull.vbs" | iconv -f UTF-16LE -t UTF-8 | grep -qF "COCKPIT_ROOT='$COCKPIT_ROOT' '$COCKPIT_ROOT/bin/cockpit'"
+}
+
 @test "windows : chemin avec apostrophe refusé" {
   export COCKPIT_ROOT="$BATS_TEST_TMPDIR/l'autre"
   mkdir -p "$COCKPIT_ROOT"

@@ -196,3 +196,23 @@ depot_attr() {
   [ "${lines[1]}" = abc ]
   [ -n "${lines[2]}" ]
 }
+
+# Sous /bin/bash 3.2 et une locale UTF-8, [a-z] dans un motif glob suit l'ordre de collation et
+# laisse passer les majuscules : les noms en minuscules se vérifient par une liste explicite.
+@test "aucune plage [a-z] seule dans un motif glob de validation" {
+  local hits
+  hits="$(cd "$REPO" && rg -n '\[!a-z' bin lib skills catalog templates install.sh -g '!*.md' -g '!*.py' || true)"
+  [ -z "$hits" ] || { printf '%s\n' "$hits"; return 1; }
+}
+
+@test "profile_gitattributes_ensure : n'indexe que les fichiers en CRLF, pas les autres changements" {
+  local d="$COCKPIT_ROOT/profile"
+  git init -q -b main "$d"
+  printf 'a\n' > "$d/a.md"
+  printf 'b\r\n' > "$d/b.md"
+  git -C "$d" add -A && git -C "$d" -c user.email=t@t -c user.name=t -c core.autocrlf=false commit -qm init
+  printf 'a modifié\n' > "$d/a.md"
+  run bash -c 'set -euo pipefail; . "$0/lib/common.sh"; for f in "$0"/lib/*.sh; do . "$f"; done; profile_gitattributes_ensure' "$REPO"
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$d" diff --cached --name-only | sort | tr '\n' ' ')" = ".gitattributes b.md " ]
+}

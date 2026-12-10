@@ -53,7 +53,7 @@ provider_load() {
   type="$(jq -r '.provider.type // ""' "$file")"
   case "$type" in
     "") _provider_unset "provider.type vide"; return 3 ;;
-    *[!a-z]*) say_err "Fournisseur inconnu dans profile/cockpit.json : lance \`cockpit doctor\`."; return 3 ;;
+    *[!abcdefghijklmnopqrstuvwxyz]*) say_err "Fournisseur inconnu dans profile/cockpit.json : lance \`cockpit doctor\`."; return 3 ;;
   esac
   if [ ! -f "$PROVIDER_LIB/providers/$type.sh" ]; then
     say_err "Fournisseur inconnu ou pas encore pris en charge : $type. Lance \`cockpit doctor\`."

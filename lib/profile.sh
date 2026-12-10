@@ -159,7 +159,11 @@ profile_gitattributes_ensure() {
   [ -d "$dir" ] && [ ! -f "$dir/.gitattributes" ] || return 0
   cp "$src" "$dir/.gitattributes"
   if git -C "$dir" rev-parse --git-dir >/dev/null 2>&1; then
-    git -C "$dir" add --renormalize . >/dev/null 2>&1 || true
+    # Seuls les fichiers enregistrés en CRLF sont renormalisés : les autres changements en cours
+    # ne doivent pas partir dans le commit « fins de ligne ».
+    git -C "$dir" -c core.quotePath=false ls-files --eol 2>/dev/null \
+      | awk -F'\t' '$1 ~ /^i\/crlf/ { print $2 }' \
+      | while IFS= read -r f; do git -C "$dir" add --renormalize -- "$f" >/dev/null 2>&1 || true; done
     git -C "$dir" add .gitattributes >/dev/null 2>&1 || true
   fi
   say_warn "Fins de ligne Unix imposées au profil (.gitattributes) : publie-le avec cockpit sync \"fins de ligne\"."
