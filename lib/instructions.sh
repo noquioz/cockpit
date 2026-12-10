@@ -34,6 +34,16 @@ instr_lecture() {
   printf '%s\n' "$t"
 }
 
+# _instr_copie_cockpit <instantané> <chemin d'origine> <copie> : code 0 si la copie est un
+# fichier que Cockpit avait lui-même copié (Windows sans liens), resté intact. copies.list de
+# l'instantané le dit : « lien TAB cible TAB cksum » (voir lib/os/windows.sh).
+_instr_copie_cockpit() {
+  local list="$1/fichiers$COCKPIT_STATE_DIR/copies.list" sum
+  [ -f "$list" ] || return 1
+  sum="$(awk -F'\t' -v l="$2" '$1 == l { v = $3 } END { print v }' "$list")"
+  [ -n "$sum" ] && [ "$sum" = "$(cksum < "$3" | awk '{ print $1 "-" $2 }')" ]
+}
+
 # instr_copies : copies sauvegardées de CLAUDE.md et AGENTS.md, vrais fichiers ou liens dont
 # la cible existe (jamais un lien vers Cockpit). Format de _backup d'abord, puis instantanés.
 instr_copies() {
@@ -46,8 +56,9 @@ instr_copies() {
   done
   for d in "$BACKUP_ROOT"/*; do
     [ -d "$d" ] && [ ! -L "$d" ] || continue
-    for f in "$d/fichiers$HOME/.claude/CLAUDE.md" "$d/fichiers$HOME/.codex/AGENTS.md"; do
-      if instr_lecture "$f" >/dev/null; then printf '%s\n' "$f"; fi
+    for f in "$HOME/.claude/CLAUDE.md" "$HOME/.codex/AGENTS.md"; do
+      ! _instr_copie_cockpit "$d" "$f" "$d/fichiers$f" || continue
+      if instr_lecture "$d/fichiers$f" >/dev/null; then printf '%s\n' "$d/fichiers$f"; fi
     done
   done
 }

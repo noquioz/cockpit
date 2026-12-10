@@ -29,8 +29,9 @@ os_add_tool_paths() {
   _os_append_paths "${COCKPIT_BREW_PATH-/opt/homebrew/bin:/usr/local/bin}"
 }
 
-# os_git_tune <dépôt> : réglages git propres au système. Rien sous macOS.
-os_git_tune() { :; }
+# os_git_tune <dépôt> : réglages git propres au système. Sous macOS, aucun réglage, seulement
+# les fichiers extraits en CRLF par erreur, réécrits en LF (git_eol_refresh).
+os_git_tune() { git_eol_refresh "$1"; }
 
 # --- Liens --------------------------------------------------------------------
 # os_link <cible> <lien> : crée le lien (le parent existe, le lien n'existe pas).

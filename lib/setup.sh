@@ -363,6 +363,7 @@ _setup_apply() {
   os_git_tune "$(cockpit_root)"
   os_git_tune "$(profile_dir)"
   profile_gitattributes_ensure
+  git_eol_refresh "$(profile_dir)"
   _setup_provider || return
   provider_load || return
   provider_install || return

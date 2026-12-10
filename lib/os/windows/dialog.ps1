@@ -28,25 +28,26 @@ $box.Location = New-Object System.Drawing.Point(12, 58)
 $box.Size = New-Object System.Drawing.Size(436, 24)
 $form.Controls.Add($box)
 
-$script:choix = 'C'
-function Add-Button([string]$text, [int]$x, [string]$code) {
+# Chaque bouton ferme la fenêtre avec son DialogResult, que ShowDialog() renvoie :
+# OK pour Enregistrer, Retry pour Ouvrir la page, Cancel pour Annuler ou la fermeture.
+function Add-Button([string]$text, [int]$x, [string]$result) {
   $b = New-Object System.Windows.Forms.Button
   $b.Text = $text
   $b.Location = New-Object System.Drawing.Point($x, 100)
   $b.Size = New-Object System.Drawing.Size(130, 28)
-  $b.Add_Click({ $script:choix = $code; $form.Close() }.GetNewClosure())
+  $b.DialogResult = $result
   $form.Controls.Add($b)
   return $b
 }
-$cancel = Add-Button 'Annuler' 12 'C'
-if ($Lien -ne '') { [void](Add-Button 'Ouvrir la page' 165 'L') }
-$save = Add-Button 'Enregistrer' 318 'T'
+$cancel = Add-Button 'Annuler' 12 'Cancel'
+if ($Lien -ne '') { [void](Add-Button 'Ouvrir la page' 165 'Retry') }
+$save = Add-Button 'Enregistrer' 318 'OK'
 $form.AcceptButton = $save
 $form.CancelButton = $cancel
 $form.Add_Shown({ $form.Activate(); $box.Focus() })
-[void]$form.ShowDialog()
+$r = $form.ShowDialog()
 
-$text = switch ($script:choix) { 'T' { 'T' + $box.Text } 'L' { 'L' } default { 'C' } }
+$text = switch ($r.ToString()) { 'OK' { 'T' + $box.Text } 'Retry' { 'L' } default { 'C' } }
 $bytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes($text)
 $out = [Console]::OpenStandardOutput()
 $out.Write($bytes, 0, $bytes.Length)

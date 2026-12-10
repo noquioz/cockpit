@@ -81,3 +81,35 @@ libs() {
   [[ "$output" == *"Saisie annulée"* ]]
   [ ! -e "$BATS_TEST_TMPDIR/credman/cockpit_cockpit-secret_demo_token" ]
 }
+
+# Un bloc GetNewClosure() écrit $script:… dans son propre module, jamais lu après ShowDialog :
+# le choix passe par le DialogResult des boutons.
+@test "dialog.ps1 : le choix vient du DialogResult, pas d'une variable écrite dans un bloc" {
+  local f="$REPO/lib/os/windows/dialog.ps1"
+  ! grep -qF 'GetNewClosure' "$f" || false
+  ! grep -qE '\$script:' "$f" || false
+  grep -qF '$r = $form.ShowDialog()' "$f"
+  grep -qF "Add-Button 'Enregistrer' 318 'OK'" "$f"
+}
+
+# powershell.exe lit l'entrée standard qu'on lui laisse : dans une boucle « while read », il
+# avalerait les lignes suivantes.
+@test "windows : get, has et del ne consomment pas l'entrée standard d'une boucle" {
+  libs keychain_put svc a <<< "va"
+  libs keychain_put svc b <<< "vb"
+  mv "$STUBS/powershell.exe" "$STUBS/ps-base"
+  stub powershell.exe 'case " $* " in *" put "*) ;; *) cat >/dev/null ;; esac; exec "$(dirname "$0")/ps-base" "$@"'
+  run bash -c 'set -euo pipefail; . "$0/lib/common.sh"; for f in "$0"/lib/*.sh; do . "$f"; done
+    printf "a\nb\n" | while read -r c; do keychain_has svc "$c"; keychain_get svc "$c"; echo; keychain_del svc zz; done' "$REPO"
+  [ "$status" -eq 0 ]
+  [ "${lines[0]}" = va ]
+  [ "${lines[1]}" = vb ]
+}
+
+@test "windows : valeur trop longue pour le Gestionnaire d'identifiants, message clair, rien de rangé" {
+  libs keychain_put svc long <<< "$(head -c 3000 /dev/zero | tr '\0' a)"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"trop longue"*"2560 octets"* ]]
+  [ ! -e "$BATS_TEST_TMPDIR/credman/cockpit_svc_long" ]
+  ! grep -q "credman.ps1 put" "$STUB_LOG" || false
+}

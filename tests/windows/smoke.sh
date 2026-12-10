@@ -45,6 +45,11 @@ verifie "entrée absente au départ" eval '! os_secret_has essai compte'
 printf 'valeur-test-42' | os_secret_put essai compte && ok "entrée rangée" || echec "entrée rangée"
 verifie "entrée présente" os_secret_has essai compte
 verifie "valeur relue" test "$(os_secret_get essai compte)" = valeur-test-42
+# Deux lectures dans une boucle « while read » : PowerShell ne doit pas avaler la suite.
+printf 'valeur-test-43' | os_secret_put essai autre
+lus="$(printf 'compte\nautre\n' | while read -r c; do os_secret_get essai "$c"; echo; done)"
+verifie "deux lectures dans une boucle" test "$lus" = "$(printf 'valeur-test-42\nvaleur-test-43')"
+os_secret_del essai autre
 os_secret_del essai compte
 verifie "entrée retirée" eval '! os_secret_has essai compte'
 

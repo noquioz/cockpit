@@ -392,6 +392,17 @@ instructions_perso() {
   [[ "$output" != *"Instructions précédentes"* ]]
 }
 
+@test "doctor accepte un fichier que .gitattributes veut en CRLF" {
+  printf '*.ps1 text eol=crlf\n' > "$P/.gitattributes"
+  printf 'Write-Output a\n' > "$P/a.ps1"
+  git -C "$P" add -A
+  git -C "$P" -c user.email=t@t -c user.name=t commit -qm ps1 2>/dev/null
+  rm "$P/a.ps1" && git -C "$P" checkout -q -- a.ps1
+  grep -q $'\r' "$P/a.ps1"
+  run "$COCKPIT" doctor
+  [[ "$output" != *"fins de ligne Windows"* ]]
+}
+
 @test "doctor signale des fins de ligne Windows dans le profil" {
   printf 'echo a\r\n' > "$P/skills/x.sh"
   git -C "$P" add -A

@@ -51,7 +51,8 @@ _check_sync_log() {
 _check_eol() {
   local root="$1" label="$2" bad
   own_repo "$root" || return 0
-  bad="$(git -C "$root" ls-files --eol 2>/dev/null | awk '$1 == "i/crlf" || $2 == "w/crlf" { n++ } END { print n + 0 }')"
+  bad="$(git -C "$root" ls-files --eol 2>/dev/null \
+    | awk -F'\t' '$1 ~ /^i\/crlf/ || ($1 ~ /w\/crlf/ && $1 !~ /eol=crlf/) { n++ } END { print n + 0 }')"
   [ "$bad" -eq 0 ] || _red "$(_sync_title "$label") : $bad fichier(s) avec des fins de ligne Windows. Lance \`cockpit setup\`, puis \`$(_sync_cmd "$label") \"fins de ligne\"\`."
 }
 

@@ -65,6 +65,26 @@ esac'
   [[ "$output" != *"Liens manquants"* ]]
 }
 
+@test "windows : une copie intacte capturée par un instantané n'est pas prise pour d'anciennes instructions" {
+  stub schtasks 'exit 0'
+  stub_powershell
+  "$COCKPIT" link >/dev/null 2>&1
+  "$COCKPIT" backup >/dev/null 2>&1
+  ls "$HOME"/.cockpit-backup/*/fichiers"$HOME"/.claude/CLAUDE.md
+  run "$COCKPIT" doctor
+  [[ "$output" != *"Instructions précédentes"* ]]
+}
+
+@test "windows : une copie éditée à la main reste signalée comme instructions à reprendre" {
+  stub schtasks 'exit 0'
+  stub_powershell
+  "$COCKPIT" link >/dev/null 2>&1
+  printf 'ma règle à moi\n' >> "$HOME/.claude/CLAUDE.md"
+  "$COCKPIT" backup >/dev/null 2>&1
+  run "$COCKPIT" doctor
+  [[ "$output" == *"Instructions précédentes"* ]]
+}
+
 @test "windows : un skill désactivé est retiré par rmdir, sans toucher au skill" {
   "$COCKPIT" link
   rm -rf "$COCKPIT_ROOT/skills/alpha"

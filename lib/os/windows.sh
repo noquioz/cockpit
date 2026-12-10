@@ -40,7 +40,7 @@ os_add_tool_paths() {
 
 # os_git_tune <dépôt> : pas de conversion CRLF (bash refuse les « \r ») ni de bit exécutable lu
 # sur le disque. Un dépôt propre déjà converti en CRLF est réécrit en LF. Un dépôt avec des
-# changements n'est jamais touché.
+# changements n'est jamais touché, sauf les fichiers que git voit inchangés (git_eol_refresh).
 os_git_tune() {
   local repo="$1" clean=""
   git -C "$repo" rev-parse --git-dir >/dev/null 2>&1 || return 0
@@ -48,13 +48,8 @@ os_git_tune() {
   [ -n "$(git -C "$repo" status --porcelain 2>/dev/null)" ] || clean=1
   git -C "$repo" config core.autocrlf false
   git -C "$repo" config core.fileMode false
-  [ -n "$clean" ] || return 0
   # Fichiers suivis convertis en CRLF : supprimés puis extraits de nouveau, sans conversion.
-  git -C "$repo" ls-files --eol 2>/dev/null | awk -F'\t' '$1 ~ /w\/crlf/ { print $2 }' \
-    | while IFS= read -r f; do
-        rm -f "$repo/$f" && git -C "$repo" checkout -q -- "$f" \
-          || say_warn "Fins de ligne de $repo/$f non corrigées : lance git -C \"$repo\" checkout -- \"$f\"."
-      done
+  git_eol_refresh "$repo" "$clean"
 }
 
 # --- Liens --------------------------------------------------------------------
@@ -146,7 +141,8 @@ os_schedule_install() {
   content="${content//__COCKPIT__/$root/bin/cockpit}"
   content="${content//__LOG__/$LOG_DIR/pull-tache.log}"
   mkdir -p "$COCKPIT_STATE_DIR" "$LOG_DIR"
-  printf '%s\n' "$content" | sed 's/$/\r/' > "$_OS_VBS"
+  # UTF-16LE avec BOM : sans BOM, WSH lit le .vbs dans la page de code ANSI (chemin accentué).
+  { printf '\377\376'; printf '%s\n' "$content" | sed 's/$/\r/' | iconv -f UTF-8 -t UTF-16LE; } > "$_OS_VBS"
   if schtasks //Create //F //SC HOURLY //TN "$_OS_TASK" //TR "wscript.exe \"$(cygpath -w "$_OS_VBS")\"" >/dev/null 2>&1; then
     say_ok "Synchronisation horaire installée (Planificateur de tâches)."
     return 0
@@ -234,8 +230,18 @@ os_pkg_hint() {
 # --- Lanceurs pour PowerShell -------------------------------------------------
 _OS_LAUNCH_DIR="$COCKPIT_STATE_DIR/bin"
 
-# _os_cmd <fichier> <ligne de commande> : lanceur .cmd en CRLF.
-_os_cmd() { printf '@echo off\r\n%s\r\n' "$2" > "$1"; }
+# _os_cmd <fichier> <ligne de commande> : lanceur .cmd en CRLF. cmd lit un .cmd dans la page
+# de code OEM : une ligne non ASCII (chemin accentué) est précédée d'un passage en UTF-8
+# (chcp 65001), puis la page de code et le code de sortie sont rendus.
+_os_cmd() {
+  if ! printf '%s' "$2" | LC_ALL=C grep -q '[^ -~]'; then
+    printf '@echo off\r\n%s\r\n' "$2" > "$1"
+    return
+  fi
+  printf '%s\r\n' '@echo off' 'setlocal' \
+    "for /f \"tokens=2 delims=:.\" %%a in ('chcp') do set \"_cp=%%a\"" \
+    'chcp 65001 >nul' "$2" 'set "_rc=%errorlevel%"' 'chcp %_cp% >nul' 'exit /b %_rc%' > "$1"
+}
 
 os_install_launchers() {
   local bash root
@@ -245,18 +251,19 @@ os_install_launchers() {
   _os_cmd "$_OS_LAUNCH_DIR/cockpit.cmd" "\"$bash\" \"$root/bin/cockpit\" %*"
   _os_cmd "$_OS_LAUNCH_DIR/with-secrets.cmd" "\"$bash\" \"$root/skills/secrets/scripts/with-secrets\" %*"
   _os_cmd "$_OS_LAUNCH_DIR/cockpit-bash.cmd" "\"$bash\" -c %*"
-  os_powershell path.ps1 add "$(cygpath -w "$_OS_LAUNCH_DIR")" \
+  os_powershell path.ps1 add "$(cygpath -w "$_OS_LAUNCH_DIR")" </dev/null \
     || say_warn "Dossier des lanceurs non ajouté au PATH : ajoute $(cygpath -w "$_OS_LAUNCH_DIR") à ton PATH."
 }
 
 os_remove_launchers() {
   rm -f "$_OS_LAUNCH_DIR/cockpit.cmd" "$_OS_LAUNCH_DIR/with-secrets.cmd" "$_OS_LAUNCH_DIR/cockpit-bash.cmd"
-  os_powershell path.ps1 remove "$(cygpath -w "$_OS_LAUNCH_DIR")" >/dev/null 2>&1 || true
+  os_powershell path.ps1 remove "$(cygpath -w "$_OS_LAUNCH_DIR")" </dev/null >/dev/null 2>&1 || true
 }
 
 # --- Coffre local (Gestionnaire d'identifiants) -------------------------------
 # Cible « <préfixe>:<service>:<compte> », préfixe cockpit (COCKPIT_CREDMAN_PREFIX pour un essai).
 # La valeur passe par l'entrée et la sortie standard de credman.ps1, jamais en argument.
+# Hors put, l'entrée standard est fermée (</dev/null) : powershell.exe lirait celle d'une boucle.
 _os_cred_target() {
   case "$1$2" in
     ""|*[\"\']*) say_err "Nom d'entrée invalide pour le Gestionnaire d'identifiants."; return 2 ;;
@@ -275,10 +282,15 @@ os_secret_put() {
   target="$(_os_cred_target "$1" "$2")" || return
   value="$(cat)"
   [ -n "$value" ] || { say_err "Valeur vide : rien n'a été enregistré."; return 2; }
+  # Limite de Windows pour une entrée (CRED_MAX_CREDENTIAL_BLOB_SIZE), valeur encodée comprise.
+  if [ "$(printf '%s' "$value" | wc -c | tr -d ' ')" -gt 2560 ]; then
+    say_err "Valeur trop longue pour le Gestionnaire d'identifiants (2560 octets au plus, encodage compris) : range-la plutôt chez Proton Pass, 1Password ou Bitwarden."
+    return 2
+  fi
   _os_need_powershell || return 1
   # Sorties jetées : une erreur de PowerShell ne doit rien recopier.
   if ! printf '%s' "$value" | os_powershell credman.ps1 put "$target" >/dev/null 2>&1 \
-    || [ "$(os_powershell credman.ps1 get "$target" 2>/dev/null)" != "$value" ]; then
+    || [ "$(os_powershell credman.ps1 get "$target" </dev/null 2>/dev/null)" != "$value" ]; then
     say_err "L'entrée $1 ($2) n'a pas pu être enregistrée dans le Gestionnaire d'identifiants."
     return 1
   fi
@@ -288,7 +300,7 @@ os_secret_get() {
   local target rc=0
   target="$(_os_cred_target "$1" "$2")" || return
   _os_need_powershell || return 1
-  os_powershell credman.ps1 get "$target" 2>/dev/null || rc=$?
+  os_powershell credman.ps1 get "$target" </dev/null 2>/dev/null || rc=$?
   case "$rc" in
     0) return 0 ;;
     3) return 3 ;;
@@ -300,13 +312,13 @@ os_secret_has() {
   local target
   target="$(_os_cred_target "$1" "$2")" || return
   command -v powershell.exe >/dev/null 2>&1 || return 1
-  os_powershell credman.ps1 has "$target" >/dev/null 2>&1
+  os_powershell credman.ps1 has "$target" </dev/null >/dev/null 2>&1
 }
 
 os_secret_del() {
   local target
   target="$(_os_cred_target "$1" "$2")" || return
-  os_powershell credman.ps1 del "$target" >/dev/null 2>&1 || true
+  os_powershell credman.ps1 del "$target" </dev/null >/dev/null 2>&1 || true
 }
 
 os_secret_probe() { _os_need_powershell || return 3; }
@@ -335,7 +347,7 @@ os_secret_dialog() {
   fi
   while :; do
     rc=0
-    out="$(os_powershell dialog.ps1 "$titre" "$lien" 2>/dev/null)" || rc=$?
+    out="$(os_powershell dialog.ps1 "$titre" "$lien" </dev/null 2>/dev/null)" || rc=$?
     case "$rc:$out" in
       0:T*) SECRET_VALUE="${out#T}"; out=""; return 0 ;;
       0:L) os_open_url "$lien" ;;

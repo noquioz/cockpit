@@ -19,10 +19,21 @@ sched() {
   grep -qE 'schtasks /+Create /+F /+SC HOURLY /+TN Cockpit\\pull /+TR wscript.exe' "$STUB_LOG"
   local vbs="$LOCALAPPDATA/cockpit/pull.vbs"
   [ -f "$vbs" ]
-  grep -qF "$COCKPIT_ROOT/bin/cockpit" "$vbs"
-  grep -qF ", 0, False" "$vbs"
-  grep -q $'\r$' "$vbs"
+  # UTF-16LE avec BOM : WSH lirait un .vbs sans BOM dans la page de code ANSI.
+  [ "$(head -c 2 "$vbs" | od -An -tx1 | tr -d ' ')" = fffe ]
+  tail -c +3 "$vbs" | iconv -f UTF-16LE -t UTF-8 > "$BATS_TEST_TMPDIR/vbs.txt"
+  grep -qF "$COCKPIT_ROOT/bin/cockpit" "$BATS_TEST_TMPDIR/vbs.txt"
+  grep -qF ", 0, False" "$BATS_TEST_TMPDIR/vbs.txt"
+  grep -q $'\r$' "$BATS_TEST_TMPDIR/vbs.txt"
   ! grep -q launchctl "$STUB_LOG" || false
+}
+
+@test "windows : chemin accentué gardé intact dans le lanceur .vbs" {
+  export COCKPIT_ROOT="$BATS_TEST_TMPDIR/Jérôme/Cockpit"
+  mkdir -p "$COCKPIT_ROOT"
+  sched install_schedule
+  [ "$status" -eq 0 ]
+  tail -c +3 "$LOCALAPPDATA/cockpit/pull.vbs" | iconv -f UTF-16LE -t UTF-8 | grep -qF "Jérôme/Cockpit/bin/cockpit"
 }
 
 @test "windows : chemin avec apostrophe refusé" {

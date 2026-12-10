@@ -65,6 +65,21 @@ libs() {
   grep -q "powershell.*path.ps1.* add " "$STUB_LOG"
 }
 
+@test "windows : lanceurs d'un chemin accentué lus en UTF-8 par cmd, page de code rendue" {
+  export COCKPIT_GIT_BASH='C:\Program Files\Git\bin\bash.exe'
+  export COCKPIT_ROOT="$BATS_TEST_TMPDIR/Jérôme/Cockpit"
+  libs os_install_launchers
+  [ "$status" -eq 0 ]
+  local f="$LOCALAPPDATA/cockpit/bin/cockpit.cmd"
+  grep -qF 'chcp 65001 >nul' "$f"
+  grep -qF "$COCKPIT_ROOT/bin/cockpit" "$f"
+  grep -qF 'chcp %_cp% >nul' "$f"
+  grep -qF 'exit /b %_rc%' "$f"
+  # La ligne accentuée vient après le passage en UTF-8.
+  [ "$(grep -n 'chcp 65001' "$f" | cut -d: -f1)" -lt "$(grep -n 'Jérôme' "$f" | cut -d: -f1)" ]
+  ! grep -qF chcp "$LOCALAPPDATA/cockpit/bin/cockpit-bash.cmd" || false
+}
+
 @test "macos : pas de lanceur" {
   export COCKPIT_OS=macos
   libs os_install_launchers

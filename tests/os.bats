@@ -138,6 +138,52 @@ os_eval() {
   [ -z "$(git -C "$BATS_TEST_TMPDIR/depot" config core.fileMode | grep false || true)" ]
 }
 
+# depot_attr <dossier> : dépôt avec les .gitattributes du moteur, x.sh et a.ps1 commités.
+depot_attr() {
+  git init -q -b main "$1"
+  cp "$REPO/.gitattributes" "$1/.gitattributes"
+  printf 'echo a\n' > "$1/x.sh"
+  printf 'Write-Output a\n' > "$1/a.ps1"
+  git -C "$1" add -A && git -C "$1" -c user.email=t@t -c user.name=t commit -qm init 2>/dev/null
+  rm "$1/a.ps1" && git -C "$1" checkout -q -- a.ps1
+}
+
+@test "macos : os_git_tune réécrit en LF un fichier normalisé mais extrait en CRLF" {
+  local d="$BATS_TEST_TMPDIR/depot"
+  depot_attr "$d"
+  printf 'echo a\r\n' > "$d/x.sh"
+  git -C "$d" diff --quiet -- x.sh 2>/dev/null
+  os_eval "os_git_tune \"$d\""
+  [ "$status" -eq 0 ]
+  [ "$(cat "$d/x.sh")" = "echo a" ]
+  grep -q $'\r' "$d/a.ps1"
+}
+
+@test "windows : os_git_tune laisse en CRLF un .ps1 que .gitattributes veut en CRLF" {
+  use_os windows
+  local d="$BATS_TEST_TMPDIR/depot"
+  depot_attr "$d"
+  grep -q $'\r' "$d/a.ps1"
+  os_eval "os_git_tune \"$d\""
+  [ "$status" -eq 0 ]
+  grep -q $'\r' "$d/a.ps1"
+  ! grep -qF 'non corrigées' <<<"$output" || false
+}
+
+@test "git_eol_refresh : après renormalisation, l'arbre de travail repasse en LF sans perdre l'index" {
+  local d="$BATS_TEST_TMPDIR/depot"
+  git init -q -b main "$d"
+  printf 'echo a\r\n' > "$d/x.sh"
+  git -C "$d" add -A && git -C "$d" -c user.email=t@t -c user.name=t -c core.autocrlf=false commit -qm crlf
+  cp "$REPO/templates/profile/.gitattributes" "$d/.gitattributes"
+  git -C "$d" add --renormalize . && git -C "$d" add .gitattributes
+  os_eval "git_eol_refresh \"$d\""
+  [ "$status" -eq 0 ]
+  [ "$(cat "$d/x.sh")" = "echo a" ]
+  git -C "$d" diff --cached --name-only | grep -qx x.sh
+  [ -z "$(git -C "$d" ls-files --eol | awk '$2 == "w/crlf"')" ]
+}
+
 @test "le moteur et le modèle de profil imposent les fins de ligne Unix" {
   grep -qx '\* text=auto eol=lf' "$REPO/.gitattributes"
   cmp -s "$REPO/.gitattributes" "$REPO/templates/profile/.gitattributes"
