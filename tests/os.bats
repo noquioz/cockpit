@@ -10,6 +10,21 @@ os_eval() {
   run bash -c 'set -euo pipefail; . "$0/lib/common.sh"; eval "$1"' "$REPO" "$1"
 }
 
+@test "windows : jq produit des lignes Unix pour les boucles Bash" {
+  use_os windows
+  stub jq 'if [ "$1" = --binary ]; then printf "alpha\nbeta\n"; else printf "alpha\r\nbeta\r\n"; fi'
+  os_eval 'jq -r ".skills[]"'
+  [ "$status" -eq 0 ]
+  [ "$output" = $'alpha\nbeta' ]
+}
+
+@test "macos : jq conserve ses arguments" {
+  stub jq 'printf "%s\n" "$@"'
+  os_eval 'jq -r ".skills[]"'
+  [ "$status" -eq 0 ]
+  [ "$output" = $'-r\n.skills[]' ]
+}
+
 @test "détection : Darwin donne macos et les dossiers de ~/Library" {
   unset COCKPIT_OS
   stub uname 'echo Darwin'

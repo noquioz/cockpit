@@ -59,6 +59,11 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 1
 fi
 
+# L'instantané est autonome et ne charge pas la couche OS du moteur.
+if [ "$OS" = windows ] && command jq --binary -n 1 >/dev/null 2>&1; then
+  jq() { command jq --binary "$@"; }
+fi
+
 # Chemin affiché, avec ~ pour le HOME.
 court() {
   case "$1" in
@@ -459,7 +464,7 @@ avant_restauration() {
   stamp="$(date +%Y%m%d-%H%M%S)"
   name="$stamp-avant-restauration"
   mkdir -p "$BACKUP_ROOT"
-  until mkdir -m 700 "$BACKUP_ROOT/$name" 2>/dev/null; do
+  until (umask 077; mkdir "$BACKUP_ROOT/$name") 2>/dev/null; do
     [ "$i" -le 99 ] || { err "Impossible de créer l'instantané avant restauration dans $(court "$BACKUP_ROOT")."; exit 1; }
     name="$stamp-avant-restauration-$i"
     i=$((i + 1))

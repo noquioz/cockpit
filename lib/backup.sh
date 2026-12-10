@@ -62,7 +62,7 @@ backup_take() {
   stamp="$(date +%Y%m%d-%H%M%S)"
   name="$stamp-$motif"
   # mkdir réserve le nom : deux instantanés dans la même seconde ne se mélangent pas.
-  until mkdir -m 700 "$BACKUP_ROOT/$name" 2>/dev/null; do
+  until (umask 077; mkdir "$BACKUP_ROOT/$name") 2>/dev/null; do
     [ "$i" -le 99 ] || { say_err "Impossible de créer l'instantané dans $BACKUP_ROOT."; return 1; }
     name="$stamp-$motif-$i"
     i=$((i + 1))
@@ -129,7 +129,7 @@ _backup_repos() {
 _backup_promote() {
   local stage="$1" stamp="$2" motif="$3" name snap line i=2 old
   name="$stamp-$motif"
-  until mkdir -m 700 "$BACKUP_ROOT/$name" 2>/dev/null; do
+  until (umask 077; mkdir "$BACKUP_ROOT/$name") 2>/dev/null; do
     [ "$i" -le 99 ] || { say_err "Impossible de nommer l'instantané, il reste dans $stage."; return 1; }
     name="$stamp-$motif-$i"
     i=$((i + 1))
@@ -257,7 +257,7 @@ backup_around() {
   stamp="$(date +%Y%m%d-%H%M%S)"
   stage="$BACKUP_ROOT/.en-cours-$$"
   # Un dossier d'un processus mort au même numéro n'est jamais écrasé.
-  until mkdir -m 700 "$stage" 2>/dev/null; do
+  until (umask 077; mkdir "$stage") 2>/dev/null; do
     if [ "$i" -gt 99 ]; then
       BACKUP_FAILURE="dossier temporaire impossible à créer dans $BACKUP_ROOT"
       say_err "Instantané d'avant $motif impossible ($BACKUP_FAILURE) : rien n'a été modifié."
