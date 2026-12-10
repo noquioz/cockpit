@@ -13,8 +13,7 @@ if [ $# -lt 2 ]; then
 fi
 account="$1"; shift
 
-bin="$(command -v gwscli || echo "$HOME/.local/bin/gwscli")"
-if [ ! -x "$bin" ]; then
+if ! bin="$(google_bin)"; then
   echo "gwscli absent : lance « with-secrets google -- …/catalog/google/scripts/setup.sh $account »." >&2
   exit 3
 fi
@@ -40,11 +39,7 @@ fi
 
 # Compte principal : dossier habituel de gwscli. Autres comptes : dossier isolé, lisible par l'utilisateur seul.
 home="$(google_home "$account")" || exit $?
-if [ "$home" != "$HOME" ]; then
-  export HOME="$home"
-  mkdir -p "$HOME/Library/Application Support"
-  chmod 700 "$HOME"
-fi
+[ "$home" = "$HOME" ] || google_use_home "$home"
 export GWSCLI_TELEMETRY_ENABLED=false
 
 # La connexion affiche un lien puis attend : pas de capture.

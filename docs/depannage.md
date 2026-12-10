@@ -124,7 +124,7 @@ Autres cas sous Windows :
 - `CLAUDE.md avait été modifié à la main` : sans mode développeur, `~/.claude/CLAUDE.md` est une copie. Modifie plutôt `profile/instructions.md`, puis `~/Cockpit/bin/cockpit link`. Ta version modifiée est sauvegardée dans `~/.cockpit-backup/`.
 - `Impossible de lier … (ni lien ni jonction)` : le dossier de destination est en lecture seule ou sur un autre disque. Vérifie les droits de `~/.claude` et `~/.codex`.
 - `Valeur trop longue pour le Gestionnaire d'identifiants` : une entrée y tient au plus 2560 octets, encodage compris (environ 1900 caractères). Une clé SSH longue va chez Proton Pass, 1Password ou Bitwarden.
-- Un skill absent sous Windows (`google`) : il n'existe que pour macOS, `doctor` et `link` le signalent sans erreur.
+- Un skill absent sous Windows : un skill du catalogue réservé à un système (champ `os` de `catalog/index.json`) n'est pas lié ailleurs, `doctor` et `link` le signalent sans erreur.
 
 ## Avertissements fréquents
 
