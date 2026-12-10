@@ -88,3 +88,27 @@ esac'
   "$COCKPIT" link
   [ "$(grep '^# ' "$GENERATED" | tr '\n' '|')" = "# Base|# Windows|# Profil|" ]
 }
+
+@test "catalogue : un skill réservé à macOS n'est pas lié sous Windows, et c'est dit" {
+  add_catalog_skill solo
+  add_catalog_skill partout
+  printf '[{"id":"solo","os":["macos"]},{"id":"partout"}]\n' > "$COCKPIT_ROOT/catalog/index.json"
+  enable_skills solo partout
+  run "$COCKPIT" link
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Skill solo non disponible sous Windows"* ]]
+  [ ! -e "$HOME/.claude/skills/solo" ]
+  [ -e "$HOME/.claude/skills/partout" ]
+  run "$COCKPIT" doctor
+  [[ "$output" == *"Skill solo non disponible sous Windows"* ]]
+  [[ "$output" != *"Liens manquants"* ]]
+}
+
+@test "catalogue : le même skill est lié sous macOS" {
+  export COCKPIT_OS=macos
+  add_catalog_skill solo
+  printf '[{"id":"solo","os":["macos"]}]\n' > "$COCKPIT_ROOT/catalog/index.json"
+  enable_skills solo
+  "$COCKPIT" link
+  [ -L "$HOME/.claude/skills/solo" ]
+}

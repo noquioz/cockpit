@@ -284,3 +284,20 @@ os_secret_dialog() {
 
 # os_backup_mark_last <nom> : ~/.cockpit-backup/dernier désigne cet instantané.
 os_backup_mark_last() { ln -sfn "$1" "$BACKUP_ROOT/dernier"; }
+
+# os_list_apps : noms des .app de COCKPIT_APPS_DIRS (dossiers séparés par « : »).
+os_list_apps() {
+  local dirs="${COCKPIT_APPS_DIRS:-/Applications:$HOME/Applications}" dir app
+  local IFS=:
+  for dir in $dirs; do
+    [ -d "$dir" ] || continue
+    for app in "$dir"/*.app; do
+      [ -e "$app" ] || continue
+      basename "$app" .app
+    done
+  done
+}
+
+# os_list_packages : identifiants winget en tableau JSON, toujours vide sous macOS (Homebrew est
+# lu à part par discover).
+os_list_packages() { echo '[]'; }

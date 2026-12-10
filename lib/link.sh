@@ -77,6 +77,20 @@ _enabled_skills() {
   profile_skills 2>/dev/null || true
 }
 
+# catalog_supports_os <nom> : le skill du catalogue tourne-t-il sur ce système ? Champ « os »
+# de catalog/index.json (absent : partout).
+catalog_supports_os() {
+  local index
+  index="$(cockpit_root)/catalog/index.json"
+  [ -f "$index" ] || return 0
+  jq -e --arg n "$1" --arg os "$(os_name)" \
+    '([.[] | select(.id == $n) | .os // null][0]) as $o | $o == null or ($o | index($os) != null)' \
+    "$index" >/dev/null 2>&1
+}
+
+# _os_label : nom du système pour les messages.
+_os_label() { if [ "$(os_name)" = windows ]; then echo Windows; else echo macOS; fi; }
+
 # active_skills : une ligne « nom<TAB>chemin » par skill à lier, dans l'ordre skills/
 # du moteur, catalog/ (noms activés dans le profil), profile/skills/. Un nom activé
 # invalide ou absent du catalogue est ignoré (link l'annonce, doctor le signale).
@@ -92,6 +106,7 @@ active_skills() {
   while IFS= read -r name; do
     skill_name_ok "$name" || continue
     [ -f "$root/catalog/$name/SKILL.md" ] || continue
+    catalog_supports_os "$name" || continue
     printf '%s\t%s\n' "$name" "$root/catalog/$name"
   done < <(_enabled_skills)
   for dir in "$pdir"/skills/*/; do
@@ -224,6 +239,8 @@ _link_apply() {
   while IFS= read -r name; do
     if ! skill_name_ok "$name" || [ ! -f "$root/catalog/$name/SKILL.md" ]; then
       say_warn "Skill activé absent du catalogue, ignoré : $name. Voir \`cockpit doctor\`."
+    elif ! catalog_supports_os "$name"; then
+      say_warn "Skill $name non disponible sous $(_os_label) : pas lié sur cette machine."
     fi
   done < <(_enabled_skills)
   while IFS="$(printf '\t')" read -r name path; do

@@ -4,8 +4,14 @@
 #   ex. : notion.sh api v1/search query=devis
 set -euo pipefail
 
+. "$(cd -P "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/lib/common.sh"
+
 VERSION=v0.23.31
-dir="$HOME/Library/Application Support/cockpit/ntn/$VERSION"
+# Sous Windows, pas de signature vérifiable par codesign : empreinte SHA-256 de l'archive.
+SHA_WIN_X86_64=14e95e49f707334a5846a14e7450e4f7df2f1ca51bddc23547ff72415bbb5f3c
+dir="$COCKPIT_STATE_DIR/ntn/$VERSION"
+bin="$dir/ntn"
+[ "$(os_name)" != windows ] || bin="$dir/ntn.exe"
 
 from_stdin=""
 if [ "${1:-}" = --depuis-stdin ]; then from_stdin=1; shift; fi
@@ -35,10 +41,26 @@ shopt -u nocasematch
 # Une variable héritée ne doit pas envoyer le jeton ailleurs ; rien d'écrit dans le trousseau.
 unset NOTION_ENV NOTION_BASE_URL NOTION_API_BASE_URL NOTION_WORKSPACE_ID NOTION_WORKERS_CONFIG_FILE
 export NOTION_KEYRING=0
-export NOTION_HOME="$HOME/Library/Application Support/cockpit/notion"
+export NOTION_HOME="$COCKPIT_STATE_DIR/notion"
 
 # Version fixée, installée au premier appel ; seul le binaire signé par Notion est gardé.
-if [ ! -x "$dir/ntn" ]; then
+if [ ! -x "$bin" ] && [ "$(os_name)" = windows ]; then
+  # Windows sur ARM lance aussi les binaires x86_64.
+  target=x86_64-pc-windows-msvc
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT
+  env -u NOTION_API_TOKEN curl -fsSL -o "$tmp/ntn.zip" "https://ntn.dev/releases/$VERSION/ntn-$target.zip"
+  if [ "$(os_sha256 "$tmp/ntn.zip")" != "$SHA_WIN_X86_64" ]; then
+    echo "Archive ntn refusée : empreinte différente de celle attendue." >&2
+    exit 1
+  fi
+  unzip -o -q "$tmp/ntn.zip" "ntn-$target/ntn.exe" -d "$tmp"
+  mkdir -p "$dir"
+  install -m 755 "$tmp/ntn-$target/ntn.exe" "$bin"
+  rm -rf "$tmp"
+  trap - EXIT
+fi
+if [ ! -x "$bin" ]; then
   target=aarch64-apple-darwin
   [ "$(uname -m)" = arm64 ] || target=x86_64-apple-darwin
   tmp="$(mktemp -d)"
@@ -53,5 +75,5 @@ if [ ! -x "$dir/ntn" ]; then
 fi
 
 # Sans entrée explicite, « ntn api » attendrait indéfiniment l'entrée standard d'un agent.
-[ -n "$from_stdin" ] || exec "$dir/ntn" "$@" </dev/null
-exec "$dir/ntn" "$@"
+[ -n "$from_stdin" ] || exec "$bin" "$@" </dev/null
+exec "$bin" "$@"

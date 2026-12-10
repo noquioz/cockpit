@@ -81,3 +81,14 @@ fake_cli() { printf '#!/usr/bin/env bash\n%s\n' "$1" > "$BIN/supabase"; chmod +x
 @test "supabase : aucun nom propre à l'utilisateur" {
   assert_no_personal_data "$REPO/catalog/supabase"
 }
+
+@test "supabase windows : archive Windows à la version fixée, empreinte vérifiée" {
+  use_os windows
+  stub curl 'echo "curl $*" >> "$STUB_LOG"; while [ $# -gt 0 ]; do [ "$1" = -o ] && echo pas-la-bonne-archive > "$2"; shift; done'
+  stub uname 'case "$1" in -m) echo x86_64 ;; *) echo MINGW64 ;; esac'
+  run "$S" projects list
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"empreinte"* ]]
+  grep -q "/v3.4.0/supabase_3.4.0_windows_amd64.tar.gz" "$STUB_LOG"
+  [ ! -e "$LOCALAPPDATA/cockpit/supabase-cli/3.4.0/supabase.exe" ]
+}

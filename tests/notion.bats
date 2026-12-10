@@ -84,3 +84,13 @@ tar -czf "$out" -C "$d" .'
 @test "notion : aucun nom propre à l'utilisateur" {
   assert_no_personal_data "$REPO/catalog/notion"
 }
+
+@test "notion windows : archive zip Windows vérifiée par empreinte" {
+  use_os windows
+  stub curl 'echo "curl $* | token=${NOTION_API_TOKEN:+present}" >> "$STUB_LOG"; out=""; while [ $# -gt 0 ]; do [ "$1" = -o ] && out="$2"; shift; done; echo faux > "$out"'
+  run "$N" whoami
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"empreinte"* ]]
+  grep -q "^curl .*https://ntn.dev/releases/v0.23.31/ntn-x86_64-pc-windows-msvc.zip | token=$" "$STUB_LOG"
+  ! grep -q codesign "$STUB_LOG" || false
+}

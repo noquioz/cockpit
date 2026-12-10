@@ -143,6 +143,8 @@ profile_check() {
     elif [ -d "$(profile_dir)/skills/$name" ]; then
       say_err "Skill $name présent à la fois dans le catalogue et dans profile/skills/."
       errors=1
+    elif declare -F catalog_supports_os >/dev/null && ! catalog_supports_os "$name"; then
+      say_warn "Skill $name non disponible sous $(_os_label) : pas lié sur cette machine."
     fi
   done < <(jq -r '.skills[]?' "$file")
   [ "$errors" -eq 0 ]

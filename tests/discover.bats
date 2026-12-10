@@ -154,7 +154,7 @@ JSON
 
 @test "sortie JSON valide, avec toutes les sections" {
   run_discover
-  run jq -e 'keys == ["apps","auth","brew","cli","instructions","mcp","skills"] and (.brew|keys == ["cask","formula"]) and (.mcp|keys == ["claude","codex"])' "$BATS_TEST_TMPDIR/out"
+  run jq -e 'keys == ["apps","auth","brew","cli","instructions","mcp","skills","winget"] and (.brew|keys == ["cask","formula"]) and (.mcp|keys == ["claude","codex"])' "$BATS_TEST_TMPDIR/out"
   [ "$status" -eq 0 ]
 }
 
@@ -285,4 +285,23 @@ JSON
   [ "$status" -eq 0 ]
   [ "$(jq -c '.auth' "$BATS_TEST_TMPDIR/out")" = '{"d":0}' ]
   ! grep -q piege "$STUB_LOG" || false
+}
+
+@test "windows : apps du menu Démarrer et paquets winget" {
+  use_os windows
+  local menu="$BATS_TEST_TMPDIR/menu"
+  mkdir -p "$menu/Proton"
+  : > "$menu/Proton/Proton Pass.lnk"
+  : > "$menu/1Password.lnk"
+  export COCKPIT_APPS_DIRS="$menu"
+  stub winget 'while [ $# -gt 0 ]; do [ "$1" = -o ] && out="$2"; shift; done; out="${out#C:\\fake\\}"; printf "{\"Sources\":[{\"Packages\":[{\"PackageIdentifier\":\"jqlang.jq\"}]}]}" > "$out"'
+  run "$COCKPIT" discover
+  [ "$status" -eq 0 ]
+  [ "$(printf '%s' "$output" | jq -c .apps)" = '["1Password","Proton Pass"]' ]
+  [ "$(printf '%s' "$output" | jq -c .winget)" = '["jqlang.jq"]' ]
+}
+
+@test "macos : clé winget vide" {
+  run "$COCKPIT" discover
+  [ "$(printf '%s' "$output" | jq -c .winget)" = '[]' ]
 }

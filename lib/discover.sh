@@ -5,18 +5,9 @@
 # Lignes sur l'entrée standard → tableau JSON de chaînes (lignes vides ignorées).
 _disc_array() { jq -R -s 'split("\n") | map(select(. != ""))'; }
 
-# Noms des .app dans les dossiers de COCKPIT_APPS_DIRS, triés.
-_disc_apps() {
-  local dirs="${COCKPIT_APPS_DIRS:-/Applications:$HOME/Applications}" dir app
-  local IFS=:
-  for dir in $dirs; do
-    [ -d "$dir" ] || continue
-    for app in "$dir"/*.app; do
-      [ -e "$app" ] || continue
-      basename "$app" .app
-    done
-  done | sort -u
-}
+# Noms des apps installées (os_list_apps : .app sous macOS, raccourcis du menu Démarrer sous
+# Windows), dans les dossiers de COCKPIT_APPS_DIRS s'il est défini, triés.
+_disc_apps() { os_list_apps | sort -u; }
 
 _disc_brew() {
   local formula="" cask=""
@@ -119,10 +110,11 @@ cmd_discover() {
   jq -n \
     --argjson apps "$(_disc_apps | _disc_array)" \
     --argjson brew "$(_disc_brew)" \
+    --argjson pkgs "$(os_list_packages)" \
     --argjson cli "$(_disc_cli "$index")" \
     --argjson mcp "$(_disc_mcp)" \
     --argjson skills "$(_disc_skills)" \
     --argjson auth "$(_disc_auth "$index")" \
     --argjson instr "$(instr_inventaire)" \
-    '{apps:$apps, brew:$brew, cli:$cli, mcp:$mcp, skills:$skills, auth:$auth, instructions:$instr}'
+    '{apps:$apps, brew:$brew, winget:$pkgs, cli:$cli, mcp:$mcp, skills:$skills, auth:$auth, instructions:$instr}'
 }

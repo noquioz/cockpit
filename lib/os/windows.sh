@@ -353,3 +353,34 @@ os_backup_mark_last() {
   if [ -L "$d" ] || [ -e "$d" ]; then os_link_remove "$d"; fi
   os_link "$BACKUP_ROOT/$1" "$d" || say_warn "Raccourci $d non mis à jour."
 }
+
+# os_list_apps : noms des raccourcis du menu Démarrer (utilisateur et machine), sur deux niveaux.
+os_list_apps() {
+  local dirs="${COCKPIT_APPS_DIRS:-}" dir app sub
+  if [ -z "$dirs" ]; then
+    [ -z "${APPDATA:-}" ] || dirs="$(cygpath -u "$APPDATA")/Microsoft/Windows/Start Menu/Programs"
+    [ -z "${PROGRAMDATA:-}" ] || dirs="$dirs:$(cygpath -u "$PROGRAMDATA")/Microsoft/Windows/Start Menu/Programs"
+  fi
+  local IFS=:
+  for dir in $dirs; do
+    [ -d "$dir" ] || continue
+    for app in "$dir"/*.lnk "$dir"/*/*.lnk; do
+      [ -e "$app" ] || continue
+      sub="${app##*/}"
+      printf '%s\n' "${sub%.lnk}"
+    done
+  done
+}
+
+# os_list_packages : identifiants des paquets winget installés, en tableau JSON.
+os_list_packages() {
+  local tmp
+  command -v winget >/dev/null 2>&1 || { echo '[]'; return 0; }
+  tmp="$(mktemp)"
+  if winget export -o "$(cygpath -w "$tmp")" --accept-source-agreements >/dev/null 2>&1; then
+    jq -c '[(.Sources // [])[] | (.Packages // [])[] | .PackageIdentifier] | unique' "$tmp" 2>/dev/null || echo '[]'
+  else
+    echo '[]'
+  fi
+  rm -f "$tmp"
+}
