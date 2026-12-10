@@ -12,12 +12,12 @@ libs() {
 }
 
 @test "windows : put puis get rend la valeur exacte, jamais en argument" {
-  libs keychain_put cockpit-proton-agent cockpit-desktop <<< "pst_secret-42"
+  libs keychain_put cockpit-proton-agent cockpit-desktop <<< "valeur-test-42"
   [ "$status" -eq 0 ]
   libs keychain_get cockpit-proton-agent cockpit-desktop
   [ "$status" -eq 0 ]
-  [ "$output" = "pst_secret-42" ]
-  ! grep -q "pst_secret" "$STUB_LOG" || false
+  [ "$output" = "valeur-test-42" ]
+  ! grep -q "valeur-test" "$STUB_LOG" || false
   grep -q "credman.ps1 put cockpit:cockpit-proton-agent:cockpit-desktop" "$STUB_LOG"
 }
 
@@ -63,4 +63,21 @@ libs() {
   run bash -c 'set -euo pipefail; . "$0/lib/common.sh"; for f in "$0"/lib/*.sh; do . "$f"; done; provider_load; provider_doctor' "$REPO"
   [ "$status" -eq 0 ]
   [[ "$output" == *"Gestionnaire d'identifiants Windows accessible"* ]]
+}
+
+@test "windows : secret --dialogue range la valeur saisie dans la fenêtre" {
+  add_profile keychain
+  STUB_DIALOG='Tvaleur saisie' run "$COCKPIT" secret demo --dialogue --titre "Jeton démo"
+  [ "$status" -eq 0 ]
+  grep -q "dialog.ps1 Jeton démo" "$STUB_LOG"
+  [ "$(cat "$BATS_TEST_TMPDIR"/credman/cockpit_cockpit-secret_demo_token | base64 --decode)" = "valeur saisie" ]
+  [[ "$output" != *"valeur saisie"* ]]
+}
+
+@test "windows : fenêtre annulée, rien de rangé" {
+  add_profile keychain
+  STUB_DIALOG=C run "$COCKPIT" secret demo --dialogue
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"Saisie annulée"* ]]
+  [ ! -e "$BATS_TEST_TMPDIR/credman/cockpit_cockpit-secret_demo_token" ]
 }

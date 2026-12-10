@@ -319,3 +319,29 @@ os_sha256() { sha256sum "$1" | cut -d' ' -f1; }
 # Les formats de Cockpit (%Y-%m-%d, %Y-%m-%dT%H:%M:%S, avec %z) sont lus par date -d.
 os_epoch() { date -d "$2" +%s 2>/dev/null; }
 os_mtime() { date -r "$1" +%s.%N; }
+
+# --- Fenêtre de saisie et navigateur ------------------------------------------
+# explorer.exe ouvre l'adresse dans le navigateur par défaut, sans passer par cmd (qui lirait
+# les « & » de l'adresse).
+os_open_url() { explorer.exe "$1" >/dev/null 2>&1 || true; }
+
+# os_secret_dialog <titre> <lien> : fenêtre à champ masqué (dialog.ps1). Elle répond
+# « T<valeur> », « L » (ouvrir la page) ou « C » (annulée). La valeur va dans SECRET_VALUE.
+os_secret_dialog() {
+  local titre="$1" lien="$2" out="" rc
+  if ! command -v powershell.exe >/dev/null 2>&1; then
+    say_err "Fenêtre de saisie impossible : crée plutôt l'élément dans l'app du gestionnaire de secrets."
+    return 1
+  fi
+  while :; do
+    rc=0
+    out="$(os_powershell dialog.ps1 "$titre" "$lien" 2>/dev/null)" || rc=$?
+    case "$rc:$out" in
+      0:T*) SECRET_VALUE="${out#T}"; out=""; return 0 ;;
+      0:L) os_open_url "$lien" ;;
+      0:C) say_err "Saisie annulée : rien n'a été enregistré."; return 1 ;;
+      *) say_err "Fenêtre de saisie impossible (pas de session graphique ?) : crée plutôt l'élément dans l'app du gestionnaire de secrets."
+         return 1 ;;
+    esac
+  done
+}

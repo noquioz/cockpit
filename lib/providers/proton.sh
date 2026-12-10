@@ -234,7 +234,7 @@ _proton_check_single() {
 
 provider_install() {
   require_unsandboxed || return 6
-  command -v pass-cli >/dev/null 2>&1 || brew install proton-pass-cli
+  command -v pass-cli >/dev/null 2>&1 || os_pkg_install pass-cli
 }
 
 # Commandes pass-cli sous la session PERSONNELLE de l'utilisateur (dossier par défaut).
@@ -321,14 +321,14 @@ _proton_red() { say_err "$*" 2>&1; _PROTON_DOCTOR_FAILED=1; }
 _proton_check_cli() {
   local version
   if ! command -v pass-cli >/dev/null 2>&1; then
-    _proton_red "pass-cli absent, lance \`brew install proton-pass-cli\`."
+    _proton_red "pass-cli absent, lance \`$(os_pkg_hint pass-cli)\`."
     return 1
   fi
   version="$(pass-cli --version 2>/dev/null | awk '{print $4}')"
   if [ "$version" = "$PASS_CLI_VERSION" ]; then
     say_ok "pass-cli $version"
   else
-    say_warn "pass-cli $version au lieu de $PASS_CLI_VERSION, vérifie la compatibilité ou \`brew upgrade proton-pass-cli\`." 2>&1
+    say_warn "pass-cli $version au lieu de $PASS_CLI_VERSION, vérifie la compatibilité ou mets-le à jour (\`$(os_pkg_hint pass-cli | sed 's/ install / upgrade /')\`)." 2>&1
   fi
 }
 

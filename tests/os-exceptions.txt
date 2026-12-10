@@ -1,4 +1,2 @@
-  command -v osascript >/dev/null 2>&1 || {
-    out="$(osascript -e "$_SECRET_APPLESCRIPT" -- "$titre" "$lien" 2>"$errf")" || rc=$?
-    36) say_err "Trousseau verrouillé : ouvre la session macOS (en SSH : security unlock-keychain), puis réessaie."
           PLIST) value="$HOME/Library/LaunchAgents/ch.cockpit.pull.plist" ;;
+    36) say_err "Trousseau verrouillé : ouvre la session macOS (en SSH : security unlock-keychain), puis réessaie."

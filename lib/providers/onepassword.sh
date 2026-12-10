@@ -193,7 +193,7 @@ _op_check_single() {
 
 provider_install() {
   _op_unsandboxed || return 6
-  command -v op >/dev/null 2>&1 || brew install --cask 1password-cli
+  command -v op >/dev/null 2>&1 || os_pkg_install op
 }
 
 _op_ensure_personal_session() {
@@ -320,7 +320,7 @@ provider_doctor() {
   _OP_DOCTOR_FAILED=0
   _op_unsandboxed 2>&1 || return 1
   if ! command -v op >/dev/null 2>&1; then
-    _op_red "op absent : lance \`brew install --cask 1password-cli\`."
+    _op_red "op absent : lance \`$(os_pkg_hint op)\`."
     return 1
   fi
   agent="$(agent_name)"

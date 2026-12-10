@@ -417,3 +417,16 @@ provider_load; printf donnee | provider_run "$1" -- sh -c "cat > \"\$CONTRACT_OU
   [[ "$output" == *"BWS_SERVER_URL"*"bws config server-base"* ]]
   [[ "$output" != *valeur-sentinelle* ]]
 }
+
+@test "install windows : archive Windows vérifiée par empreinte, bws.exe installé" {
+  use_os windows
+  rm -f "$STUBS/bws"
+  stub uname 'case "$1" in -m) echo x86_64 ;; *) echo MINGW64_NT-10.0 ;; esac'
+  stub curl 'while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift ;; https*) echo "curl $1" >> "$STUB_LOG" ;; esac; shift; done; printf zip > "$out"'
+  stub sha256sum 'echo "8d6f2b51beb6f992b5b1de8b85a98bdf18de74096b724d17fa06219fc23f2bd5  $1"'
+  stub unzip 'while [ $# -gt 0 ]; do case "$1" in -d) d="$2"; shift ;; esac; shift; done; printf "#!/bin/sh\n" > "$d/bws.exe"'
+  provider_call provider_install
+  [ "$status" -eq 0 ]
+  grep -q "^curl https://github.com/bitwarden/sdk-sm/releases/download/bws-v2.1.0/bws-x86_64-pc-windows-msvc-2.1.0.zip$" "$STUB_LOG"
+  [ -x "$LOCALAPPDATA/cockpit/bws/2.1.0/bws.exe" ]
+}

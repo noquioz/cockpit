@@ -7,53 +7,9 @@ _secret_usage() {
   return 2
 }
 
-# Script AppleScript fixe : titre et lien arrivent en arguments (argv), jamais interpolés dans
-# le code. Les arguments gardent l'UTF-8 (accents, guillemets), contrairement à system attribute
-# qui le lit comme du MacRoman. Ils ne sont ni secrets ni interprétés.
-# Renvoie « T » suivi de la valeur saisie, ou « L » si on a cliqué sur Ouvrir la page.
-_SECRET_APPLESCRIPT='on run argv
-set titre to item 1 of argv
-set lien to item 2 of argv
-if lien is "" then
-  set boutons to {"Annuler", "Enregistrer"}
-else
-  set boutons to {"Annuler", "Ouvrir la page", "Enregistrer"}
-end if
-set reponse to display dialog titre default answer "" with hidden answer buttons boutons default button "Enregistrer" cancel button "Annuler"
-if button returned of reponse is "Ouvrir la page" then return "L"
-return "T" & (text returned of reponse)
-end run'
-
-# _secret_dialogue <titre> <lien> : met la valeur saisie dans SECRET_VALUE (variable du shell,
-# jamais un argument). Codes : 0 saisie, 1 annulée ou fenêtre impossible (message déjà affiché).
-_secret_dialogue() {
-  local titre="$1" lien="$2" out="" errf rc err
-  errf="$(mktemp)" || { say_err "Fenêtre de saisie impossible : crée plutôt l'élément dans l'app du gestionnaire de secrets."; return 1; }
-  command -v osascript >/dev/null 2>&1 || {
-    rm -f "$errf"
-    say_err "Fenêtre de saisie impossible : crée plutôt l'élément dans l'app du gestionnaire de secrets."
-    return 1
-  }
-  while :; do
-    rc=0
-    # « -- » : un titre qui commence par un tiret reste un argument, pas une option d'osascript.
-    out="$(osascript -e "$_SECRET_APPLESCRIPT" -- "$titre" "$lien" 2>"$errf")" || rc=$?
-    if [ "$rc" -ne 0 ]; then
-      err="$(cat "$errf")"
-      rm -f "$errf"
-      case "$err" in
-        *"User canceled"*|*"-128"*) say_err "Saisie annulée : rien n'a été enregistré." ;;
-        *) say_err "Fenêtre de saisie impossible (pas de session graphique ?) : crée plutôt l'élément dans l'app du gestionnaire de secrets." ;;
-      esac
-      return 1
-    fi
-    case "$out" in
-      L*) open "$lien" >/dev/null 2>&1 || say_warn "Impossible d'ouvrir la page : $lien" ;;
-      T*) rm -f "$errf"; SECRET_VALUE="${out#T}"; out=""; return 0 ;;
-      *) rm -f "$errf"; say_err "Fenêtre de saisie impossible : crée plutôt l'élément dans l'app du gestionnaire de secrets."; return 1 ;;
-    esac
-  done
-}
+# _secret_dialogue <titre> <lien> : met la valeur saisie dans SECRET_VALUE (os_secret_dialog,
+# fenêtre propre au système). Codes : 0 saisie, 1 annulée ou fenêtre impossible.
+_secret_dialogue() { os_secret_dialog "$@"; }
 
 # La valeur ne passe jamais par un argument ni par une sortie, et le fichier reçu est effacé.
 cmd_secret() {

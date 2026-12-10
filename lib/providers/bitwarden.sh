@@ -15,6 +15,8 @@ BWS_KEYCHAIN_SERVICE="cockpit-bitwarden-ma"
 BWS_VERSION="2.1.0"
 BWS_SHA_AARCH64="9cb1c1c6e6164d83b2e339883ba02b4cbb37188ce9a484b1ce8249443163e066"
 BWS_SHA_X86_64="6f626b3971368902af1b9847c02791a1b4666969d7561e2047681cded7997537"
+BWS_SHA_WIN_AARCH64="ba18adeb5d123481211c47c4e4d0ad6d81a6b0139150704785542fdee542e583"
+BWS_SHA_WIN_X86_64="8d6f2b51beb6f992b5b1de8b85a98bdf18de74096b724d17fa06219fc23f2bd5"
 # Piste donnée quand Bitwarden refuse le jeton : le serveur par défaut est bitwarden.com.
 BWS_SERVER_HINT="Compte hébergé en Europe ou auto-hébergé : règle le serveur avec BWS_SERVER_URL ou \`bws config server-base <adresse>\`."
 _BWS_TOKEN=""
@@ -28,9 +30,11 @@ provider_capabilities() {
 _bws_dir() { printf '%s/bws/%s\n' "$COCKPIT_STATE_DIR" "$BWS_VERSION"; }
 
 # _bws_bin : bws installé par Cockpit (version vérifiée), sinon celui du PATH.
+_bws_exe() { if [ "$(os_name)" = windows ]; then echo bws.exe; else echo bws; fi; }
+
 _bws_bin() {
   local own
-  own="$(_bws_dir)/bws"
+  own="$(_bws_dir)/$(_bws_exe)"
   if [ -x "$own" ]; then printf '%s\n' "$own"; return 0; fi
   command -v bws
 }
@@ -227,19 +231,22 @@ provider_store() {
 # --- Installation, jeton et projet --------------------------------------------
 
 provider_install() {
-  local arch sha tmp dir
+  local arch sha tmp dir target exe
   if _bws_bin >/dev/null 2>&1; then
     say_ok "bws déjà installé."
     return 0
   fi
-  case "$(uname -m)" in
-    arm64|aarch64) arch=aarch64 sha="$BWS_SHA_AARCH64" ;;
-    x86_64) arch=x86_64 sha="$BWS_SHA_X86_64" ;;
+  exe="$(_bws_exe)"
+  case "$(os_name):$(uname -m)" in
+    macos:arm64|macos:aarch64) arch=aarch64 target=apple-darwin sha="$BWS_SHA_AARCH64" ;;
+    macos:x86_64) arch=x86_64 target=apple-darwin sha="$BWS_SHA_X86_64" ;;
+    windows:arm64|windows:aarch64) arch=aarch64 target=pc-windows-msvc sha="$BWS_SHA_WIN_AARCH64" ;;
+    windows:x86_64) arch=x86_64 target=pc-windows-msvc sha="$BWS_SHA_WIN_X86_64" ;;
     *) say_err "Architecture non prise en charge pour bws : $(uname -m)."; return 1 ;;
   esac
   tmp="$(mktemp -d)" || return 1
   if ! env -u BWS_ACCESS_TOKEN curl -fsSL -o "$tmp/bws.zip" \
-      "https://github.com/bitwarden/sdk-sm/releases/download/bws-v$BWS_VERSION/bws-$arch-apple-darwin-$BWS_VERSION.zip"; then
+      "https://github.com/bitwarden/sdk-sm/releases/download/bws-v$BWS_VERSION/bws-$arch-$target-$BWS_VERSION.zip"; then
     rm -rf "$tmp"
     say_err "Téléchargement de bws $BWS_VERSION impossible (réseau indisponible ?)."
     return 1
@@ -250,12 +257,12 @@ provider_install() {
     return 1
   fi
   dir="$(_bws_dir)"
-  if ! unzip -o -q "$tmp/bws.zip" bws -d "$tmp" || [ ! -f "$tmp/bws" ]; then
+  if ! unzip -o -q "$tmp/bws.zip" "$exe" -d "$tmp" || [ ! -f "$tmp/$exe" ]; then
     rm -rf "$tmp"
     say_err "Archive bws illisible : rien n'a été installé."
     return 1
   fi
-  mkdir -p "$dir" && install -m 755 "$tmp/bws" "$dir/bws" || { rm -rf "$tmp"; say_err "Installation de bws dans $dir impossible."; return 1; }
+  mkdir -p "$dir" && install -m 755 "$tmp/$exe" "$dir/$exe" || { rm -rf "$tmp"; say_err "Installation de bws dans $dir impossible."; return 1; }
   rm -rf "$tmp"
   say_ok "bws $BWS_VERSION installé (empreinte vérifiée)."
 }

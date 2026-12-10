@@ -71,3 +71,19 @@ libs() {
   [ "$status" -eq 0 ]
   [ ! -e "$LOCALAPPDATA/cockpit/bin" ]
 }
+
+@test "windows : pass-cli et op installés par winget s'ils manquent" {
+  for t in proton onepassword; do
+    add_profile "$t"
+    : > "$STUB_LOG"
+    PATH="$STUBS:/usr/bin:/bin" run bash -c 'set -euo pipefail; . "$0/lib/common.sh"; for f in "$0"/lib/*.sh; do . "$f"; done; provider_load; provider_install' "$REPO"
+  done
+  grep -q "winget install -e --id AgileBits.1Password.CLI" "$STUB_LOG"
+  ! grep -q brew "$STUB_LOG" || false
+}
+
+@test "windows : pass-cli installé par winget" {
+  add_profile proton
+  PATH="$STUBS:/usr/bin:/bin" run bash -c 'set -euo pipefail; . "$0/lib/common.sh"; for f in "$0"/lib/*.sh; do . "$f"; done; provider_load; provider_install' "$REPO"
+  grep -q "winget install -e --id Proton.ProtonPass.CLI" "$STUB_LOG"
+}
