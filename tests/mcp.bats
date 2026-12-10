@@ -159,3 +159,35 @@ servers() { printf '%s\n' "$1" > "$COCKPIT_ROOT/profile/mcp/servers.json"; }
   run "$COCKPIT" link
   ! grep -q "notion" "$CONF" || false
 }
+
+@test "champ os : entrée propre à macOS rendue sous macOS seulement" {
+  servers '{"servers":[{"name":"mac","os":["macos"],"url":"https://m"},{"name":"tous","url":"https://t"}]}'
+  run "$COCKPIT" link
+  grep -q '^\[mcp_servers."mac"\]$' "$CONF"
+}
+
+@test "champ os : sous Windows, une entrée propre à macOS est retirée puis plus rendue" {
+  use_os windows
+  servers '{"servers":[{"name":"mac","url":"https://m"},{"name":"tous","url":"https://t"}]}'
+  "$COCKPIT" link >/dev/null 2>&1
+  grep -q '^\[mcp_servers."mac"\]$' "$CONF"
+  servers '{"servers":[{"name":"mac","os":["macos"],"url":"https://m"},{"name":"tous","url":"https://t"}]}'
+  run "$COCKPIT" link
+  [ "$status" -eq 0 ]
+  ! grep -q '^\[mcp_servers."mac"\]$' "$CONF" || false
+  grep -q '^\[mcp_servers."tous"\]$' "$CONF"
+  grep -q "claude mcp remove -s user mac" "$STUB_LOG"
+}
+
+@test "windows : with-secrets et scripts .sh lancés par bash.exe" {
+  use_os windows
+  export COCKPIT_GIT_BASH='C:\Program Files\Git\bin\bash.exe'
+  servers '{"servers":[{"name":"n8n","command":"npx","args":["-y","x"],"secrets_service":"n8n"},{"name":"loc","command":"/c/outils/serveur.sh","args":["--a"]},{"name":"bin","command":"npx","args":["y"]}]}'
+  run "$COCKPIT" link
+  [ "$status" -eq 0 ]
+  ws="$COCKPIT_ROOT/skills/secrets/scripts/with-secrets"
+  grep -qF 'command = "C:\\Program Files\\Git\\bin\\bash.exe"' "$CONF"
+  grep -qF "args = [\"$ws\",\"n8n\",\"--\",\"npx\",\"-y\",\"x\"]" "$CONF"
+  grep -qF 'args = ["/c/outils/serveur.sh","--a"]' "$CONF"
+  grep -qF 'command = "npx"' "$CONF"
+}

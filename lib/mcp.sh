@@ -5,9 +5,13 @@ MCP_BEGIN="# >>> cockpit mcp >>>"
 MCP_END="# <<< cockpit mcp <<<"
 
 # Lancement d'une entrée : URL distante, commande directe ou commande via with-secrets.
-_MCP_LAUNCH='if .url then {type:"http", url:.url}
+# $bash non vide (Windows) : un script bash (with-secrets, fichier .sh) est lancé par bash.exe,
+# Claude Code et Codex ne savent pas lancer un script à shebang sous Windows.
+_MCP_LAUNCH='(if .url then {type:"http", url:.url}
   elif .secrets_service then {type:"stdio", command:$ws, args:([.secrets_service, "--", .command] + (.args // []))}
-  else {type:"stdio", command:.command, args:(.args // [])} end'
+  else {type:"stdio", command:.command, args:(.args // [])} end)
+  | if $bash != "" and .type == "stdio" and (.command == $ws or (.command | endswith(".sh")))
+    then {type:"stdio", command:$bash, args:([.command] + .args)} else . end'
 
 MCP_COMMENT="# Généré par cockpit link depuis mcp/servers.json — ne pas modifier ici."
 
@@ -79,16 +83,23 @@ _render_claude() {
   jq -r '.servers[].name' "$servers" > "$list"
   while IFS= read -r name; do
     claude mcp remove -s user "$name" >/dev/null 2>&1 || true
-    json="$(jq -c --arg n "$name" --arg ws "$ws" ".servers[] | select(.name==\$n and .enabled != false) | $_MCP_LAUNCH" "$servers")"
+    json="$(jq -c --arg n "$name" --arg ws "$ws" --arg bash "$(_mcp_bash)" ".servers[] | select(.name==\$n and .enabled != false) | $_MCP_LAUNCH" "$servers")"
     [ -z "$json" ] || claude mcp add-json -s user "$name" "$json" >/dev/null
   done < "$list"
   printf '%s\n' "$hash" > "$COCKPIT_STATE_DIR/mcp-claude.hash"
 }
 
+# _mcp_bash : bash.exe à mettre devant un script sous Windows, rien sous macOS.
+_mcp_bash() { if [ "$(os_name)" = windows ]; then os_bash_path; fi; }
+
 render_mcp() {
-  local servers ws conf owned current base foreign skipped filtered new
-  servers="$(profile_dir)/mcp/servers.json"
-  [ -f "$servers" ] || return 0
+  local servers ws conf owned current base foreign skipped filtered new src
+  src="$(profile_dir)/mcp/servers.json"
+  [ -f "$src" ] || return 0
+  # Entrées d'un autre système (champ os) écartées : elles ne sont ni rendues ni « courantes ».
+  servers="$(mktemp)"
+  jq --arg os "$(os_name)" '{servers: [(.servers // [])[] | select((.os // null) == null or ((.os | type) == "array" and (.os | index($os))))]}' \
+    "$src" > "$servers"
   ws="$(cockpit_root)/skills/secrets/scripts/with-secrets"
   conf="$HOME/.codex/config.toml"
   owned="$COCKPIT_STATE_DIR/mcp-codex.list"
@@ -105,7 +116,7 @@ render_mcp() {
   {
     if [ -s "$base" ]; then cat "$base"; printf '\n'; fi
     printf '%s\n' "$MCP_BEGIN" "$MCP_COMMENT"
-    jq -r --arg ws "$ws" ".servers[] | ($_MCP_LAUNCH) as \$l |
+    jq -r --arg ws "$ws" --arg bash "$(_mcp_bash)" ".servers[] | ($_MCP_LAUNCH) as \$l |
       \"[mcp_servers.\(.name | tojson)]\",
       (if \$l.type == \"http\" then \"url = \(\$l.url | tojson)\"
        else \"command = \(\$l.command | tojson)\", \"args = \(\$l.args | tojson)\" end),
@@ -115,7 +126,7 @@ render_mcp() {
   _write_codex_conf "$conf" "$new"
   jq -r '.servers[].name' "$filtered" > "$owned"
   _render_claude "$filtered" "$ws"
-  rm -f "$base" "$filtered" "$new" "$current"
+  rm -f "$base" "$filtered" "$new" "$current" "$servers"
 }
 
 # mcp_remove_owned : retire ce que render_mcp a rendu. Dans config.toml, le bloc et les tables
