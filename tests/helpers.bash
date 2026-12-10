@@ -16,8 +16,23 @@ setup_sandbox() {
   # Dossiers de Homebrew ajoutés au PATH par lib/common.sh : aucun dans les tests, pour que les
   # PATH réduits restent réduits (outils du vrai Homebrew jamais trouvés).
   export COCKPIT_BREW_PATH=""
+  # Système simulé : macOS par défaut, quel que soit l'OS qui lance les tests (use_os windows).
+  export COCKPIT_OS=macos
   export STUB_LOG="$BATS_TEST_TMPDIR/stub.log"
   : > "$STUB_LOG"
+}
+
+# use_os windows : simule Windows (Git Bash). Dossiers d'état sous un LOCALAPPDATA du bac à
+# sable, nom de machine Windows, cygpath factice (-u : identité, -w : C:\fake\<chemin>).
+use_os() {
+  export COCKPIT_OS="$1"
+  if [ "$1" = windows ]; then
+    export LOCALAPPDATA="$BATS_TEST_TMPDIR/AppData/Local"
+    export COMPUTERNAME=DESKTOP-AB12CD
+    export COCKPIT_WIN_TOOL_PATH=""
+    mkdir -p "$LOCALAPPDATA"
+    stub cygpath 'if [ "$1" = -w ]; then printf "%s%s\n" "C:\\fake\\" "$2"; else printf "%s\n" "$2"; fi'
+  fi
 }
 
 # add_skill <nom> : crée un skill minimal dans la racine factice.

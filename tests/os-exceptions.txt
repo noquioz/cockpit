@@ -1,0 +1,21 @@
+  plist="$HOME/Library/LaunchAgents/ch.cockpit.pull.plist"
+  launchctl bootout "$domain/ch.cockpit.pull" >/dev/null 2>&1 || true
+    if launchctl bootstrap "$domain" "$plist" 2>/dev/null; then
+  say_err "launchd refuse de charger ch.cockpit.pull, essaie : launchctl bootstrap $domain \"$plist\""
+  command -v osascript >/dev/null 2>&1 || {
+    out="$(osascript -e "$_SECRET_APPLESCRIPT" -- "$titre" "$lien" 2>"$errf")" || rc=$?
+  elif launchctl list ch.cockpit.pull >/dev/null 2>&1; then
+  plist="$HOME/Library/LaunchAgents/ch.cockpit.pull.plist"
+    launchctl bootout "$domain/ch.cockpit.pull" >/dev/null 2>&1 || true
+          PLIST) value="$HOME/Library/LaunchAgents/ch.cockpit.pull.plist" ;;
+        printf '%s "%s"\n' "$line" "$kc" | security -i
+        security "$@" "$kc"
+  security "$@"
+    36) say_err "Trousseau verrouillé : ouvre la session macOS (en SSH : security unlock-keychain), puis réessaie."
+  if ! command -v security >/dev/null 2>&1; then
+    say_err "Commande security introuvable : le fournisseur trousseau ne fonctionne que sur macOS."
+    say_err "Trousseau verrouillé : ouvre la session macOS (en SSH : security unlock-keychain), puis réessaie."
+    36) say_err "Trousseau verrouillé : ouvre la session macOS (en SSH : security unlock-keychain), puis réessaie."
+  if ! command -v security >/dev/null 2>&1; then
+    say_err "Commande security introuvable : le fournisseur trousseau ne fonctionne que sur macOS." 2>&1
+    say_err "Trousseau verrouillé : ouvre la session macOS (en SSH : security unlock-keychain)." 2>&1

@@ -167,7 +167,7 @@ echo "faux-token-de-test"'
     /bin/bash -c '. "$0/lib/common.sh"; printf "%s" "$PATH"' "$REPO"
   [ "$output" = "$brew:/usr/bin:/bin" ]
   # Valeur par défaut : Homebrew sur Apple Silicon, puis sur Intel.
-  grep -qF 'COCKPIT_BREW_PATH-/opt/homebrew/bin:/usr/local/bin' "$REPO/lib/common.sh"
+  grep -qF 'COCKPIT_BREW_PATH-/opt/homebrew/bin:/usr/local/bin' "$REPO/lib/os/macos.sh"
 }
 
 @test "Homebrew hors du PATH (Mac neuf) : with-secrets et cockpit trouvent quand même ses outils" {

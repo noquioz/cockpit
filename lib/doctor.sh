@@ -45,6 +45,15 @@ _check_sync_log() {
   esac
 }
 
+# _check_eol <racine> <libellé> : fichiers en CRLF dans le dépôt ou sur le disque (bash refuse
+# les « \r », la synchronisation entre macOS et Windows doit rester en LF).
+_check_eol() {
+  local root="$1" label="$2" bad
+  own_repo "$root" || return 0
+  bad="$(git -C "$root" ls-files --eol 2>/dev/null | awk '$1 == "i/crlf" || $2 == "w/crlf" { n++ } END { print n + 0 }')"
+  [ "$bad" -eq 0 ] || _red "$(_sync_title "$label") : $bad fichier(s) avec des fins de ligne Windows. Lance \`cockpit setup\`, puis \`$(_sync_cmd "$label") \"fins de ligne\"\`."
+}
+
 # _check_repo_state <racine> <libellé> : changements ou commits locaux non publiés.
 _check_repo_state() {
   local root="$1" label="$2" title
@@ -75,6 +84,8 @@ _check_sync() {
   fi
   _check_sync_log moteur
   _check_sync_log profil
+  _check_eol "$(cockpit_root)" moteur
+  _check_eol "$(profile_dir)" profil
   _check_repo_state "$(cockpit_root)" moteur
   _check_repo_state "$(profile_dir)" profil
 }

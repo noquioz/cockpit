@@ -2,14 +2,15 @@
 # shellcheck shell=bash
 
 BACKUP_ROOT="$HOME/.cockpit-backup"
-LOG_DIR="$HOME/Library/Logs/cockpit"
-COCKPIT_STATE_DIR="$HOME/Library/Application Support/cockpit"
 
-# Homebrew neuf (Apple Silicon) n'est dans aucun profil de shell : sans lui, jq, pass-cli ou op
-# manquent dans chaque nouvelle conversation d'un agent, sous launchd ou dans un MCP. Ses dossiers
-# (COCKPIT_BREW_PATH, séparés par « : ») sont ajoutés en fin de PATH s'ils existent et manquent.
-_cockpit_brew_path() {
-  local rest="${COCKPIT_BREW_PATH-/opt/homebrew/bin:/usr/local/bin}" d
+say_ok()   { printf '✅ %s\n' "$*"; }
+say_warn() { printf '⚠️  %s\n' "$*" >&2; }
+say_err()  { printf '❌ %s\n' "$*" >&2; }
+
+# _os_append_paths <dossiers séparés par « : »> : ajoute en fin de PATH ceux qui existent et
+# manquent.
+_os_append_paths() {
+  local rest="$1" d
   while [ -n "$rest" ]; do
     d="${rest%%:*}"
     case "$rest" in
@@ -24,22 +25,19 @@ _cockpit_brew_path() {
   done
   export PATH
 }
-_cockpit_brew_path
+
+# Couche OS : COCKPIT_OS, COCKPIT_STATE_DIR, LOG_DIR et les fonctions os_*.
+# shellcheck source=os/os.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/os/os.sh" || { return 1 2>/dev/null || exit 1; }
 
 cockpit_root() { printf '%s\n' "${COCKPIT_ROOT:-$HOME/Cockpit}"; }
 
 cockpit_machine() {
-  local name="${COCKPIT_MACHINE:-}" scutil
-  if [ -z "$name" ]; then
-    # /usr/sbin manque dans les environnements réduits (launchd, SSH).
-    scutil="$(command -v scutil || echo /usr/sbin/scutil)"
-    name="$("$scutil" --get LocalHostName 2>/dev/null)" || name=""
+  if [ -n "${COCKPIT_MACHINE:-}" ]; then
+    printf '%s\n' "$COCKPIT_MACHINE" | tr '[:upper:]' '[:lower:]'
+    return
   fi
-  if [ -z "$name" ]; then
-    printf '❌ Impossible de lire le nom de ce Mac (scutil --get LocalHostName).\n' >&2
-    return 1
-  fi
-  printf '%s\n' "$name" | tr '[:upper:]' '[:lower:]'
+  os_machine
 }
 
 agent_name() {
@@ -48,6 +46,3 @@ agent_name() {
   printf 'cockpit-%s\n' "$machine"
 }
 
-say_ok()   { printf '✅ %s\n' "$*"; }
-say_warn() { printf '⚠️  %s\n' "$*" >&2; }
-say_err()  { printf '❌ %s\n' "$*" >&2; }

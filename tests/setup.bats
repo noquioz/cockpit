@@ -171,3 +171,12 @@ cat "$STATE/token" 2>/dev/null || echo faux-token-de-test'
   run_strict backup_state_print
   [ "$output" = "$avant" ]
 }
+
+@test "setup ajoute .gitattributes à un profil existant qui n'en a pas" {
+  rm -f "$COCKPIT_ROOT/profile/.gitattributes"
+  git -C "$COCKPIT_ROOT/profile" -c user.email=t@t -c user.name=t commit -qam "sans" || true
+  run "$COCKPIT" setup
+  [ "$status" -eq 0 ]
+  cmp -s "$REPO/.gitattributes" "$COCKPIT_ROOT/profile/.gitattributes"
+  [[ "$output" == *"cockpit sync"* ]]
+}

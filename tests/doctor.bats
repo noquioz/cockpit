@@ -107,7 +107,7 @@ esac'
   run_strict agent_name
   [ "$status" -ne 0 ]
   [[ "$output" != "cockpit-" ]]
-  [[ "$output" == *"nom de ce Mac"* ]]
+  [[ "$output" == *"nom de cette machine"* ]]
 }
 
 @test "doctor avertit si la dernière synchronisation date de plus de 24 h" {
@@ -390,4 +390,13 @@ instructions_perso() {
 @test "doctor ne signale rien pour des instructions déjà liées à Cockpit" {
   run "$COCKPIT" doctor
   [[ "$output" != *"Instructions précédentes"* ]]
+}
+
+@test "doctor signale des fins de ligne Windows dans le profil" {
+  printf 'echo a\r\n' > "$P/skills/x.sh"
+  git -C "$P" add -A
+  git -C "$P" -c user.email=t@t -c user.name=t -c core.autocrlf=false commit -qm crlf
+  run "$COCKPIT" doctor
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"fins de ligne Windows"* ]]
 }

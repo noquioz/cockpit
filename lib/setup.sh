@@ -360,6 +360,9 @@ SETUP_DOCTOR_RED=90
 _setup_apply() {
   local rc=0
   _setup_profile || return
+  os_git_tune "$(cockpit_root)"
+  os_git_tune "$(profile_dir)"
+  profile_gitattributes_ensure
   _setup_provider || return
   provider_load || return
   provider_install || return
