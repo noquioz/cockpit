@@ -29,6 +29,19 @@ setup() {
   grep -qx 'OS=windows' "$B/dernier/restaurer.sh"
 }
 
+@test "windows : sauvegarde, link et restauration sans mkdir -m" {
+  export REAL_MKDIR="$(command -v mkdir)"
+  stub mkdir 'for arg in "$@"; do [ "$arg" != -m ] || exit 1; done; exec "$REAL_MKDIR" "$@"'
+  run "$COCKPIT" backup
+  [ "$status" -eq 0 ]
+  saved="$B/dernier/restaurer.sh"
+  printf '# modifié\n' >> "$COCKPIT_ROOT/instructions/base.md"
+  run "$COCKPIT" link
+  [ "$status" -eq 0 ]
+  run bash "$saved" --oui
+  [ "$status" -eq 0 ]
+}
+
 @test "windows : le lanceur de la tâche n'est capturé qu'une fois" {
   "$COCKPIT" backup >/dev/null 2>&1
   [ "$(jq '[.chemins[] | select(.chemin | endswith("pull.vbs"))] | length' "$B/dernier/manifest.json")" -eq 1 ]

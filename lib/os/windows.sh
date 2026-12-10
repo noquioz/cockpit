@@ -36,6 +36,11 @@ os_bash_path() {
 # Dossiers où winget et Cockpit posent leurs outils, absents d'un shell ouvert avant l'installation.
 os_add_tool_paths() {
   _os_append_paths "${COCKPIT_WIN_TOOL_PATH-$_OS_LOCALAPPDATA/Microsoft/WinGet/Links:$COCKPIT_STATE_DIR/bin:/c/Program Files/GitHub CLI}"
+  # jq.exe convertit sinon les sauts de ligne en CRLF, y compris dans les pipes.
+  # Ne pas masquer un exécutable absent aux vérifications des prérequis.
+  if command -v jq >/dev/null 2>&1; then
+    jq() { command jq --binary "$@"; }
+  fi
 }
 
 # os_git_tune <dépôt> : pas de conversion CRLF (bash refuse les « \r ») ni de bit exécutable lu

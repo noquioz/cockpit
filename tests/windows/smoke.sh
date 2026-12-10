@@ -22,6 +22,10 @@ verifie "système détecté : windows" test "$(os_name)" = windows
 verifie "nom de la machine lu" test -n "$(os_machine)"
 verifie "bash de Git trouvé" test -n "$(os_bash_path)"
 
+# jq natif ne doit pas ajouter de retour chariot aux noms lus par Bash.
+printf '{"skills":["alpha","beta"]}\n' > "$TMP/profil.json"
+verifie "jq conserve les lignes Unix" test "$(jq -r '.skills[]' "$TMP/profil.json")" = "$(printf 'alpha\nbeta')"
+
 printf 'abc' > "$TMP/f"
 verifie "sha256" test "$(os_sha256 "$TMP/f")" = ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 verifie "date lue" test "$(os_epoch '%Y-%m-%d' 2026-01-01)" -gt 0
@@ -54,6 +58,21 @@ os_secret_del essai compte
 verifie "entrée retirée" eval '! os_secret_has essai compte'
 
 verifie "aide de cockpit" "$REPO/bin/cockpit" help
+
+# Sauvegardes réelles dans un HOME et un état isolés, sans tâche planifiée ni dépôt utilisateur.
+export LOCALAPPDATA="$TMP/AppData/Local" COCKPIT_ROOT="$TMP/moteur"
+mkdir -p "$LOCALAPPDATA" "$COCKPIT_ROOT" "$HOME/.claude"
+. "$REPO/lib/common.sh"
+. "$REPO/lib/profile.sh"
+. "$REPO/lib/sync.sh"
+. "$REPO/lib/backup.sh"
+printf 'avant\n' > "$HOME/.claude/CLAUDE.md"
+verifie "instantané Windows créé" backup_take essai
+verifie "manifeste Windows lisible" test "$(jq -r .os "$BACKUP_LAST/manifest.json")" = windows
+verifie "aperçu autonome lisible" bash "$BACKUP_LAST/restaurer.sh" --apercu
+modifier_instruction() { printf 'apres\n' > "$HOME/.claude/CLAUDE.md"; }
+verifie "instantané autour d'une modification" backup_around essai modifier_instruction
+verifie "instantané promu" test -f "$BACKUP_LAST/manifest.json"
 
 [ "$echecs" -eq 0 ] || { printf '%s échec(s)\n' "$echecs"; exit 1; }
 printf 'Couche Windows : tout passe.\n'
