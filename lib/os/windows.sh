@@ -197,6 +197,7 @@ _os_winget_id() {
     git) echo Git.Git ;;
     pass-cli) echo Proton.ProtonPass.CLI ;;
     op) echo AgileBits.1Password.CLI ;;
+    python) echo Python.Python.3.13 ;;
     *) say_err "Outil inconnu pour l'installation : $1."; return 2 ;;
   esac
 }

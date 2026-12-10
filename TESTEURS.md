@@ -153,7 +153,7 @@ Ouvre une issue avec le modèle **Retour testeur** : [nouvelle issue](https://gi
 
 ## Limites connues
 
-- macOS et Windows. Sous Windows, le skill `google` n'est pas disponible, et le Gestionnaire d'identifiants, les jonctions et la tâche planifiée n'ont été essayés qu'en bac à sable : signale tout écart.
+- macOS et Windows. Sous Windows, le Gestionnaire d'identifiants, les jonctions et la tâche planifiée n'ont été essayés qu'en bac à sable : signale tout écart.
 - Bitwarden : Cockpit ne range pas de secret par le CLI (la valeur passerait en argument de commande). Les secrets se créent dans l'app web Bitwarden.
 - Bitwarden et le trousseau ne masquent pas les valeurs dans la sortie des commandes lancées par `with-secrets`.
 - Le trousseau ne sert qu'une seule machine, sans journal d'audit.

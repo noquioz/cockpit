@@ -94,7 +94,7 @@ Le moteur puis ton profil se mettent à jour seuls toutes les heures, en avance 
 
 ## Limites connues
 
-- macOS et Windows. Sous Windows, le skill `google` n'est pas disponible.
+- macOS et Windows.
 - Bitwarden : pas d'écriture de secret par le CLI, les secrets se créent dans l'app web.
 - Bitwarden et trousseau : les valeurs ne sont pas masquées dans la sortie des commandes.
 - Trousseau : une seule machine, sans journal d'audit.

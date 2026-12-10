@@ -64,7 +64,7 @@ for o in gh:GitHub.cli jq:jqlang.jq; do command -v "${o%%:*}" >/dev/null || wing
 
 **Depuis PowerShell.** `cockpit setup` ajoute au `PATH` trois lanceurs : `cockpit <commande>`, `with-secrets <service> -- <commande>` et `cockpit-bash '<commande bash>'`. Ouvre un nouveau PowerShell pour les voir.
 
-**Ce qui change.** Le Gestionnaire d'identifiants Windows remplace le trousseau macOS, le Planificateur de tâches (tâche `Cockpit\pull`) remplace launchd, et `winget` remplace Homebrew. Le skill `google` reste réservé à macOS.
+**Ce qui change.** Le Gestionnaire d'identifiants Windows remplace le trousseau macOS, le Planificateur de tâches (tâche `Cockpit\pull`) remplace launchd, et `winget` remplace Homebrew. Le skill `google` fonctionne aussi : son `setup.sh` installe `gwscli.exe` (signature Google vérifiée) et Python par winget.
 
 ## 1. Vérifier le Mac et Homebrew
 

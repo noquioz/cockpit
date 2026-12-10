@@ -67,7 +67,7 @@ def verifier_compte(compte):
         os.environ.get("COCKPIT_ROOT") or os.path.expanduser("~/Cockpit"), "profile")
     fichier = os.path.join(dossier, "cockpit.json")
     try:
-        with open(fichier) as f:
+        with open(fichier, encoding="utf-8") as f:
             comptes = ((json.load(f).get("services") or {}).get("google") or {}).get("comptes") or []
     except FileNotFoundError:
         stop("Profil introuvable : %s manque." % fichier, 7)
@@ -79,8 +79,24 @@ def verifier_compte(compte):
         stop("Compte Google inconnu : « %s ». Comptes déclarés : %s" % (compte, " ".join(map(str, comptes))), 2)
 
 
+def dossier_donnees():
+    """Données d'applications : %APPDATA% sous Windows, ~/Library/Application Support sous macOS."""
+    if os.name == "nt":
+        if not os.environ.get("APPDATA"):
+            stop("APPDATA absent : dossier des données d'applications introuvable.")
+        return os.environ["APPDATA"]
+    return os.path.expanduser("~/Library/Application Support")
+
+
 def chemin(compte):
-    return os.path.expanduser("~/Library/Application Support/cockpit/google-brouillon/%s.json" % compte)
+    return os.path.join(dossier_donnees(), "cockpit", "google-brouillon", "%s.json" % compte)
+
+
+def ouvrir(url):
+    if os.name == "nt":
+        os.startfile(url)
+    else:
+        subprocess.run(["open", url], check=True)
 
 
 def appel(url, data=None, headers=None, methode=None):
@@ -146,10 +162,10 @@ def connexion(compte):
     redirection = "http://localhost:%d" % serveur.server_port
     url = "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
         "client_id": ident, "redirect_uri": redirection, "response_type": "code", "scope": SCOPES,
-        "access_type": "offline", "prompt": "consent", "state": etat,
+        "access_type": "offline", "prompt": "consent select_account", "state": etat,
         "code_challenge": defi, "code_challenge_method": "S256"})
     # Ouvert directement : with-secrets masquerait le client_id dans un lien affiché.
-    subprocess.run(["open", url], check=True)
+    ouvrir(url)
     print("Valide l'accès dans le navigateur (5 minutes)…", flush=True)
     serveur.handle_timeout = lambda: stop("Pas de réponse : connexion abandonnée.")
     while not recu:
