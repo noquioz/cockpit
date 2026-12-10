@@ -37,8 +37,8 @@ os_bash_path() {
 os_add_tool_paths() {
   _os_append_paths "${COCKPIT_WIN_TOOL_PATH-$_OS_LOCALAPPDATA/Microsoft/WinGet/Links:$COCKPIT_STATE_DIR/bin:/c/Program Files/GitHub CLI}"
   # jq.exe convertit sinon les sauts de ligne en CRLF, y compris dans les pipes.
-  # Ne pas masquer un exécutable absent aux vérifications des prérequis.
-  if command -v jq >/dev/null 2>&1; then
+  # Seulement si ce jq accepte --binary (jq.exe), sans masquer un jq absent aux prérequis.
+  if command jq --binary -n 1 >/dev/null 2>&1; then
     jq() { command jq --binary "$@"; }
   fi
 }

@@ -60,7 +60,7 @@ if ! command -v jq >/dev/null 2>&1; then
 fi
 
 # L'instantané est autonome et ne charge pas la couche OS du moteur.
-if [ "$OS" = windows ]; then
+if [ "$OS" = windows ] && command jq --binary -n 1 >/dev/null 2>&1; then
   jq() { command jq --binary "$@"; }
 fi
 
