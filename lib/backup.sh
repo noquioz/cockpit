@@ -305,7 +305,7 @@ backup_around() {
 
 # _backup_epoch <date du manifeste> : secondes depuis 1970, rien si illisible.
 _backup_epoch() {
-  date -j -f %Y-%m-%dT%H:%M:%S%z "$1" +%s 2>/dev/null || true
+  os_epoch %Y-%m-%dT%H:%M:%S%z "$1" || true
 }
 
 # _backup_names : noms des instantanés (dossiers avec manifest.json), du plus récent au plus
@@ -316,7 +316,7 @@ _backup_names() {
   for dir in "$BACKUP_ROOT"/*; do
     name="${dir##*/}"
     [ -d "$dir" ] && [ ! -L "$dir" ] && [ -f "$dir/manifest.json" ] || continue
-    printf '%s\t%s\t%s\n' "${name:0:15}" "$(/usr/bin/stat -f %Fm "$dir/manifest.json")" "$name"
+    printf '%s\t%s\t%s\n' "${name:0:15}" "$(os_mtime "$dir/manifest.json")" "$name"
   done | sort -t "$(printf '\t')" -k1,1r -k2,2gr | cut -f3
 }
 

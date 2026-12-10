@@ -244,7 +244,7 @@ provider_install() {
     say_err "Téléchargement de bws $BWS_VERSION impossible (réseau indisponible ?)."
     return 1
   fi
-  if [ "$(shasum -a 256 "$tmp/bws.zip" | cut -d' ' -f1)" != "$sha" ]; then
+  if [ "$(os_sha256 "$tmp/bws.zip")" != "$sha" ]; then
     rm -rf "$tmp"
     say_err "Archive bws refusée : empreinte différente de celle attendue."
     return 1

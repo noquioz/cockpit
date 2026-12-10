@@ -67,7 +67,7 @@ _render_claude() {
     return 0
   fi
   mkdir -p "$COCKPIT_STATE_DIR"
-  hash="$( (cockpit_root; cat "$servers") | shasum | awk '{print $1}')"
+  hash="$( (cockpit_root; cat "$servers") | os_sha256 -)"
   [ "$(cat "$COCKPIT_STATE_DIR/mcp-claude.hash" 2>/dev/null)" = "$hash" ] && return 0
   # MCP retirés de servers.json depuis le dernier rendu.
   if [ -f "$list" ]; then

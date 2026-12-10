@@ -37,7 +37,7 @@ _check_sync_log() {
     "") say_warn "$title : aucune synchronisation enregistrée pour l'instant." 2>&1 ;;
     *" $label ERREUR "*) _red "$title : dernière synchronisation en échec : ${last#* ERREUR }" ;;
     *)
-      when="$(date -j -f %Y-%m-%dT%H:%M:%S "${last%% *}" +%s 2>/dev/null || echo 0)"
+      when="$(os_epoch %Y-%m-%dT%H:%M:%S "${last%% *}" || echo 0)"
       if [ $(( $(date +%s) - when )) -gt 86400 ]; then
         say_warn "$title : aucune synchronisation réussie depuis plus de 24 h (dernière : ${last%% *}). Lance \`cockpit pull\`." 2>&1
       else

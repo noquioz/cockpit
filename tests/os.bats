@@ -142,3 +142,11 @@ os_eval() {
   grep -qx '\* text=auto eol=lf' "$REPO/.gitattributes"
   cmp -s "$REPO/.gitattributes" "$REPO/templates/profile/.gitattributes"
 }
+
+@test "outils : sha256, base64 et dates identiques sur les deux systèmes simulés" {
+  printf 'abc' > "$BATS_TEST_TMPDIR/f"
+  os_eval "os_sha256 \"$BATS_TEST_TMPDIR/f\"; printf 'YWJj' | os_base64_decode; echo; os_epoch %Y-%m-%d 2026-12-10"
+  [ "${lines[0]}" = ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad ]
+  [ "${lines[1]}" = abc ]
+  [ -n "${lines[2]}" ]
+}

@@ -35,6 +35,29 @@ use_os() {
   fi
 }
 
+# stub_powershell : powershell.exe factice. Les arguments sont journalisés dans $STUB_LOG, jamais
+# l'entrée standard. credman.ps1 range chaque cible dans un fichier de $BATS_TEST_TMPDIR/credman,
+# dialog.ps1 répond $STUB_DIALOG (« Tvaleur », « L » ou « C »), les autres scripts réussissent.
+stub_powershell() {
+  stub powershell.exe '
+echo "powershell $*" >> "$STUB_LOG"
+while [ $# -gt 0 ] && [ "$1" != -File ]; do shift; done
+script="$(basename "${2//\\//}")"; shift 2
+d="$BATS_TEST_TMPDIR/credman"; mkdir -p "$d"
+case "$script" in
+  credman.ps1)
+    f="$d/$(printf "%s" "$2" | tr ":/" "__")"
+    case "$1" in
+      put) v="$(cat; printf x)"; v="${v%x}"; [ -n "$v" ] || exit 1; printf "%s" "$v" > "$f" ;;
+      get) [ -f "$f" ] || exit 3; cat "$f" ;;
+      has) [ -f "$f" ] || exit 3 ;;
+      del) [ -f "$f" ] || exit 3; rm -f "$f" ;;
+    esac ;;
+  dialog.ps1) printf "%s" "${STUB_DIALOG:-C}" ;;
+esac
+exit 0'
+}
+
 # add_skill <nom> : crée un skill minimal dans la racine factice.
 add_skill() {
   mkdir -p "$COCKPIT_ROOT/skills/$1"

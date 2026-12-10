@@ -253,3 +253,69 @@ os_remove_launchers() {
   rm -f "$_OS_LAUNCH_DIR/cockpit.cmd" "$_OS_LAUNCH_DIR/with-secrets.cmd" "$_OS_LAUNCH_DIR/cockpit-bash.cmd"
   os_powershell path.ps1 remove "$(cygpath -w "$_OS_LAUNCH_DIR")" >/dev/null 2>&1 || true
 }
+
+# --- Coffre local (Gestionnaire d'identifiants) -------------------------------
+# Cible « <préfixe>:<service>:<compte> », préfixe cockpit (COCKPIT_CREDMAN_PREFIX pour un essai).
+# La valeur passe par l'entrée et la sortie standard de credman.ps1, jamais en argument.
+_os_cred_target() {
+  case "$1$2" in
+    ""|*[\"\']*) say_err "Nom d'entrée invalide pour le Gestionnaire d'identifiants."; return 2 ;;
+  esac
+  printf '%s:%s:%s\n' "${COCKPIT_CREDMAN_PREFIX:-cockpit}" "$1" "$2"
+}
+
+_os_need_powershell() {
+  command -v powershell.exe >/dev/null 2>&1 && return 0
+  say_err "PowerShell introuvable (powershell.exe) : le Gestionnaire d'identifiants est inaccessible."
+  return 1
+}
+
+os_secret_put() {
+  local target value
+  target="$(_os_cred_target "$1" "$2")" || return
+  value="$(cat)"
+  [ -n "$value" ] || { say_err "Valeur vide : rien n'a été enregistré."; return 2; }
+  _os_need_powershell || return 1
+  # Sorties jetées : une erreur de PowerShell ne doit rien recopier.
+  if ! printf '%s' "$value" | os_powershell credman.ps1 put "$target" >/dev/null 2>&1 \
+    || [ "$(os_powershell credman.ps1 get "$target" 2>/dev/null)" != "$value" ]; then
+    say_err "L'entrée $1 ($2) n'a pas pu être enregistrée dans le Gestionnaire d'identifiants."
+    return 1
+  fi
+}
+
+os_secret_get() {
+  local target rc=0
+  target="$(_os_cred_target "$1" "$2")" || return
+  _os_need_powershell || return 1
+  os_powershell credman.ps1 get "$target" 2>/dev/null || rc=$?
+  case "$rc" in
+    0) return 0 ;;
+    3) return 3 ;;
+    *) say_err "Gestionnaire d'identifiants illisible pour $1 ($2)."; return 1 ;;
+  esac
+}
+
+os_secret_has() {
+  local target
+  target="$(_os_cred_target "$1" "$2")" || return
+  command -v powershell.exe >/dev/null 2>&1 || return 1
+  os_powershell credman.ps1 has "$target" >/dev/null 2>&1
+}
+
+os_secret_del() {
+  local target
+  target="$(_os_cred_target "$1" "$2")" || return
+  os_powershell credman.ps1 del "$target" >/dev/null 2>&1 || true
+}
+
+os_secret_probe() { _os_need_powershell || return 3; }
+
+os_secret_label() { printf "Gestionnaire d'identifiants Windows\n"; }
+
+# --- Outils GNU (Git Bash) ----------------------------------------------------
+os_base64_decode() { base64 -d; }
+os_sha256() { sha256sum "$1" | cut -d' ' -f1; }
+# Les formats de Cockpit (%Y-%m-%d, %Y-%m-%dT%H:%M:%S, avec %z) sont lus par date -d.
+os_epoch() { date -d "$2" +%s 2>/dev/null; }
+os_mtime() { date -r "$1" +%s.%N; }

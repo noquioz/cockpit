@@ -58,7 +58,8 @@ _session_lock() {
   local lock="$PASS_SESSION_DIR.lock" tries=0 since
   mkdir -p "$(dirname "$lock")"
   while ! mkdir "$lock" 2>/dev/null; do
-    since="$(stat -f %m "$lock" 2>/dev/null || date +%s)"
+    since="$(os_mtime "$lock" 2>/dev/null || date +%s)"
+    since="${since%%.*}"
     tries=$((tries + 1))
     # Verrou abandonné (processus interrompu) ou attente trop longue : on le reprend.
     if [ $(( $(date +%s) - since )) -gt 120 ] || [ "$tries" -gt 300 ]; then
@@ -368,7 +369,7 @@ _proton_check_agent() {
     say_warn "Expiration de $agent non vérifiée (session personnelle Proton absente)." 2>&1
     return 0
   fi
-  days=$(( ( $(date -j -f %Y-%m-%d "$expires" +%s) - $(date +%s) ) / 86400 ))
+  days=$(( ( $(os_epoch %Y-%m-%d "$expires") - $(date +%s) ) / 86400 ))
   if [ "$days" -lt 30 ]; then
     say_warn "Le token de $agent expire le $expires (dans $days jours), lance \`/cockpit renew\`." 2>&1
   else

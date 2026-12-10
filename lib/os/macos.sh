@@ -126,3 +126,107 @@ os_pkg_hint() { printf 'brew install %s\n' "$(_os_brew_name "$1")"; }
 # os_install_launchers / os_remove_launchers : lanceurs pour PowerShell, rien sous macOS.
 os_install_launchers() { :; }
 os_remove_launchers() { :; }
+
+# --- Coffre local (trousseau macOS) -------------------------------------------
+# Jetons machine des fournisseurs et secrets du fournisseur « keychain ».
+# _security <arguments…> : unique point d'appel à « security ». Si COCKPIT_KEYCHAIN est défini
+# (essai isolé), le chemin de ce trousseau est ajouté en dernier argument des commandes
+# find, add et delete-generic-password, et à la ligne reçue par « security -i ». Le trousseau de la
+# session n'est alors jamais touché. La ligne de « -i » peut contenir une valeur : elle ne
+# transite que par l'entrée standard.
+_security() {
+  local kc="${COCKPIT_KEYCHAIN:-}" line=""
+  if [ -n "$kc" ]; then
+    case "$kc" in
+      *[\"\\]*) say_err "COCKPIT_KEYCHAIN contient un guillemet ou une barre oblique inverse : chemin refusé."; return 2 ;;
+    esac
+    case "${1:-}" in
+      -i)
+        IFS= read -r line || true
+        printf '%s "%s"\n' "$line" "$kc" | security -i
+        return ;;
+      find-generic-password|add-generic-password|delete-generic-password)
+        security "$@" "$kc"
+        return ;;
+    esac
+  fi
+  security "$@"
+}
+
+# os_secret_put <service> <compte> : range la valeur lue sur l'entrée standard.
+# Elle passe par l'entrée standard de « security -i » (printf est interne au shell) :
+# elle n'apparaît dans aucun argument de processus.
+os_secret_put() {
+  local service="$1" account="$2" value
+  value="$(cat)"
+  case "$service$account" in
+    *[\"\\]*|"") say_err "Nom d'entrée de trousseau invalide."; return 2 ;;
+  esac
+  # « security -i » lit une ligne et interprète guillemets et barres obliques.
+  case "$value" in
+    ""|*[\"\\]*|*$'\n'*|*$'\r'*) say_err "Valeur au format inattendu pour le trousseau : rien n'a été enregistré."; return 2 ;;
+  esac
+  # Sorties jetées, erreurs comprises : security pourrait recopier la ligne reçue.
+  printf 'add-generic-password -U -s "%s" -a "%s" -w "%s"\n' "$service" "$account" "$value" \
+    | _security -i >/dev/null 2>&1
+  # « security -i » sort en 0 même en cas d'échec : on relit.
+  if [ "$(_security find-generic-password -s "$service" -a "$account" -w 2>/dev/null)" != "$value" ]; then
+    say_err "L'entrée $service ($account) n'a pas pu être enregistrée dans le trousseau."
+    return 1
+  fi
+}
+
+# os_secret_get <service> <compte> : affiche la valeur. Code 3 si absente,
+# 36 (avec message) si le trousseau est verrouillé.
+os_secret_get() {
+  local rc=0
+  _security find-generic-password -s "$1" -a "$2" -w 2>/dev/null || rc=$?
+  case "$rc" in
+    0) return 0 ;;
+    36) say_err "Trousseau verrouillé : ouvre la session macOS (en SSH : security unlock-keychain), puis réessaie."
+        return 36 ;;
+    *) return 3 ;;
+  esac
+}
+
+# os_secret_has <service> <compte> : l'entrée existe-t-elle ? (sans lire la valeur) Code 36 si
+# le trousseau est verrouillé.
+os_secret_has() {
+  local rc=0
+  _security find-generic-password -s "$1" -a "$2" >/dev/null 2>&1 || rc=$?
+  case "$rc" in
+    0|36) return "$rc" ;;
+    *) return 1 ;;
+  esac
+}
+
+# os_secret_del <service> <compte> : retire l'entrée (code 0 même si elle n'existait pas).
+os_secret_del() { _security delete-generic-password -s "$1" -a "$2" >/dev/null 2>&1 || true; }
+
+# os_secret_probe : coffre local utilisable ? 0 oui, 3 absent, 36 verrouillé (message affiché).
+os_secret_probe() {
+  local rc=0
+  if ! command -v security >/dev/null 2>&1; then
+    say_err "Commande security introuvable : le trousseau de macOS est inaccessible."
+    return 3
+  fi
+  # Entrée volontairement absente : 44 = trousseau ouvert, 36 = verrouillé.
+  _security find-generic-password -s cockpit-secret -a cockpit-sonde >/dev/null 2>&1 || rc=$?
+  if [ "$rc" -eq 36 ]; then
+    say_err "Trousseau verrouillé : ouvre la session macOS (en SSH : security unlock-keychain), puis réessaie."
+    return 36
+  fi
+  return 0
+}
+
+os_secret_label() { printf 'Trousseau macOS\n'; }
+
+# --- Outils BSD ---------------------------------------------------------------
+# os_base64_decode : décode l'entrée standard.
+os_base64_decode() { base64 -D; }
+# os_sha256 <fichier> : empreinte SHA-256 en hexadécimal (entrée standard si « - »).
+os_sha256() { shasum -a 256 "$1" | cut -d' ' -f1; }
+# os_epoch <format strftime> <date> : secondes depuis 1970, code non nul si illisible.
+os_epoch() { date -j -f "$1" "$2" +%s 2>/dev/null; }
+# os_mtime <fichier> : date de modification en secondes, avec décimales si possible.
+os_mtime() { /usr/bin/stat -f %Fm "$1"; }
