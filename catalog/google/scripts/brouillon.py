@@ -162,7 +162,7 @@ def connexion(compte):
     redirection = "http://localhost:%d" % serveur.server_port
     url = "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
         "client_id": ident, "redirect_uri": redirection, "response_type": "code", "scope": SCOPES,
-        "access_type": "offline", "prompt": "consent", "state": etat,
+        "access_type": "offline", "prompt": "consent select_account", "state": etat,
         "code_challenge": defi, "code_challenge_method": "S256"})
     # Ouvert directement : with-secrets masquerait le client_id dans un lien affiché.
     ouvrir(url)
