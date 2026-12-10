@@ -19,16 +19,17 @@ _backup_script() {
   while IFS= read -r line || [ -n "$line" ]; do
     name="${line%%=*}"
     case "$line" in
-      SNAP=|H=|ROOT=|PROFILE=|STATE=|PLIST=|BACKUP_ROOT=|MACHINE=)
+      SNAP=|H=|ROOT=|PROFILE=|STATE=|PLIST=|BACKUP_ROOT=|MACHINE=|OS=)
         case "$name" in
           SNAP) value="$snap" ;;
           H) value="$HOME" ;;
           ROOT) value="$(cockpit_root)" ;;
           PROFILE) value="$(profile_dir)" ;;
           STATE) value="$COCKPIT_STATE_DIR" ;;
-          PLIST) value="$HOME/Library/LaunchAgents/ch.cockpit.pull.plist" ;;
+          PLIST) value="$(os_schedule_file)" ;;
           BACKUP_ROOT) value="$BACKUP_ROOT" ;;
           MACHINE) value="$machine" ;;
+          OS) value="$(os_name)" ;;
         esac
         printf '%s=%q\n' "$name" "$value" ;;
       *) printf '%s\n' "$line" ;;
@@ -74,7 +75,7 @@ backup_take() {
     say_err "Instantané impossible : rien n'a été gardé."
     return 1
   fi
-  ln -sfn "$name" "$BACKUP_ROOT/dernier"
+  os_backup_mark_last "$name"
   BACKUP_LAST="$snap"
   backup_prune
   say_ok "Instantané pris : $snap"
@@ -147,7 +148,7 @@ _backup_promote() {
   mv "$snap/restaurer.sh.tmp" "$snap/restaurer.sh"
   old="${stage##*/}"
   _backup_refs "$snap" "${old#.}" "$name"
-  ln -sfn "$name" "$BACKUP_ROOT/dernier"
+  os_backup_mark_last "$name"
   BACKUP_LAST="$snap"
   backup_prune
   say_ok "Instantané d'avant $motif : $snap"

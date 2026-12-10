@@ -281,3 +281,6 @@ os_secret_dialog() {
     esac
   done
 }
+
+# os_backup_mark_last <nom> : ~/.cockpit-backup/dernier désigne cet instantané.
+os_backup_mark_last() { ln -sfn "$1" "$BACKUP_ROOT/dernier"; }

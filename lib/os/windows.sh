@@ -345,3 +345,11 @@ os_secret_dialog() {
     esac
   done
 }
+
+# os_backup_mark_last <nom> : ~/.cockpit-backup/dernier, jonction vers cet instantané, pour que
+# « bash ~/.cockpit-backup/dernier/restaurer.sh » marche aussi sous Windows.
+os_backup_mark_last() {
+  local d="$BACKUP_ROOT/dernier"
+  if [ -L "$d" ] || [ -e "$d" ]; then os_link_remove "$d"; fi
+  os_link "$BACKUP_ROOT/$1" "$d" || say_warn "Raccourci $d non mis à jour."
+}
