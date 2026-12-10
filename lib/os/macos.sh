@@ -31,3 +31,20 @@ os_add_tool_paths() {
 
 # os_git_tune <dépôt> : réglages git propres au système. Rien sous macOS.
 os_git_tune() { :; }
+
+# --- Liens --------------------------------------------------------------------
+# os_link <cible> <lien> : crée le lien (le parent existe, le lien n'existe pas).
+os_link() { ln -s "$1" "$2"; }
+
+# os_link_target <lien> : cible d'un lien posé par os_link, code 1 si ce n'en est pas un.
+os_link_target() {
+  [ -L "$1" ] || return 1
+  readlink "$1"
+}
+
+# os_link_state <lien> <cible> : « ok » à jour, « stale » copie périmée intacte, « edited » copie
+# modifiée à la main. Toujours « ok » sous macOS (liens symboliques).
+os_link_state() { printf 'ok\n'; }
+
+# os_link_remove <lien> : retire le lien, jamais ce vers quoi il pointe.
+os_link_remove() { rm -f "$1"; }

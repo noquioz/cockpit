@@ -56,3 +56,69 @@ os_git_tune() {
           || say_warn "Fins de ligne de $repo/$f non corrigées : lance git -C \"$repo\" checkout -- \"$f\"."
       done
 }
+
+# --- Liens --------------------------------------------------------------------
+# Symlink natif si Windows le permet (mode développeur), sinon jonction pour un dossier et
+# copie pour un fichier. Les copies sont notées dans copies.list : « lien TAB cible TAB cksum ».
+_OS_COPIES="$COCKPIT_STATE_DIR/copies.list"
+
+_os_copies_drop() {
+  local tmp
+  [ -f "$_OS_COPIES" ] || return 0
+  tmp="$(mktemp "$_OS_COPIES.XXXXXX")"
+  awk -F'\t' -v l="$1" '$1 != l' "$_OS_COPIES" > "$tmp"
+  mv "$tmp" "$_OS_COPIES"
+}
+
+_os_copy_field() {
+  [ -f "$_OS_COPIES" ] || return 1
+  awk -F'\t' -v l="$1" -v n="$2" '$1 == l { v = $n; f = 1 } END { if (f) print v; else exit 1 }' "$_OS_COPIES"
+}
+
+_os_cksum() { cksum < "$1" | awk '{ print $1 "-" $2 }'; }
+
+os_link() {
+  local target="$1" dest="$2"
+  if MSYS=winsymlinks:nativestrict ln -s "$target" "$dest" 2>/dev/null; then
+    _os_copies_drop "$dest"
+    return 0
+  fi
+  if [ -d "$target" ]; then
+    cmd //c mklink //J "$(cygpath -w "$dest")" "$(cygpath -w "$target")" >/dev/null 2>&1 && return 0
+    say_err "Impossible de lier $dest (ni lien ni jonction)."
+    return 1
+  fi
+  cp "$target" "$dest" || return 1
+  _os_copies_drop "$dest"
+  mkdir -p "$(dirname "$_OS_COPIES")"
+  printf '%s\t%s\t%s\n' "$dest" "$target" "$(_os_cksum "$dest")" >> "$_OS_COPIES"
+}
+
+os_link_target() {
+  if [ -L "$1" ]; then
+    readlink "$1"
+    return
+  fi
+  [ -f "$1" ] || return 1
+  _os_copy_field "$1" 2
+}
+
+os_link_state() {
+  local dest="$1" target="$2" sum
+  if [ -L "$dest" ] || cmp -s "$dest" "$target"; then
+    printf 'ok\n'
+    return
+  fi
+  sum="$(_os_copy_field "$dest" 3)" || sum=""
+  if [ "$sum" = "$(_os_cksum "$dest")" ]; then printf 'stale\n'; else printf 'edited\n'; fi
+}
+
+# Une jonction se retire par rmdir : rm pourrait vider le dossier visé.
+os_link_remove() {
+  if [ -L "$1" ]; then
+    cmd //c rmdir "$(cygpath -w "$1")" >/dev/null 2>&1 || rm -f "$1"
+  else
+    rm -f "$1"
+  fi
+  _os_copies_drop "$1"
+}

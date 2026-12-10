@@ -74,7 +74,7 @@ _disc_skills() {
       [ -e "$path" ] || [ -L "$path" ] || continue
       name="$(basename "$path")"
       own=false
-      if [ -L "$path" ] && _owned_target "$(readlink "$path")"; then own=true; fi
+      if _owned_target "$(os_link_target "$path" 2>/dev/null)"; then own=true; fi
       printf '%s\t%s\t%s\n' "$name" "$tool" "$own"
     done
   done | jq -R -s 'split("\n") | map(select(. != "") | split("\t") | {name: .[0], tool: .[1], cockpit: (.[2] == "true")})'

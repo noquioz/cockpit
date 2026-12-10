@@ -36,12 +36,22 @@ _owned_target() {
 
 # _link_one <cible> <lien> : crée ou corrige un lien, sans rien perdre.
 _link_one() {
-  local target="$1" dest="$2" old=""
-  if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$target" ]; then
-    return 0
+  local target="$1" dest="$2" old="" cur
+  cur="$(os_link_target "$dest" 2>/dev/null)" || cur=""
+  if [ -n "$cur" ] && [ "$cur" = "$target" ]; then
+    # Sous Windows sans liens, une copie suit la cible : intacte, elle est remplacée, éditée à
+    # la main, elle est d'abord sauvegardée.
+    case "$(os_link_state "$dest" "$target")" in
+      ok) return 0 ;;
+      stale) os_link_remove "$dest" ;;
+      *) _backup "$dest"
+         say_warn "$(basename "$dest") avait été modifié à la main (voir la sauvegarde ci-dessus) : modifie plutôt profile/instructions.md." ;;
+    esac
+    os_link "$target" "$dest"
+    return
   fi
-  if [ -L "$dest" ] && _owned_target "$(readlink "$dest")"; then
-    rm "$dest"
+  if [ -n "$cur" ] && _owned_target "$cur"; then
+    os_link_remove "$dest"
   elif [ -e "$dest" ] || [ -L "$dest" ]; then
     if [ -L "$dest" ]; then
       old="$(readlink "$dest")"
@@ -58,7 +68,7 @@ _link_one() {
     esac
   fi
   mkdir -p "$(dirname "$dest")"
-  ln -s "$target" "$dest"
+  os_link "$target" "$dest"
 }
 
 # Noms activés dans profile/cockpit.json, tels quels. Rien si le profil est illisible.
@@ -92,7 +102,7 @@ active_skills() {
 }
 
 # render_instructions : $COCKPIT_STATE_DIR/AGENTS.md = instructions/base.md, une ligne
-# vide, profile/instructions.md, puis (ligne vide) profile/machines/<appareil>.md s'il existe.
+# vide, instructions/<système>.md s'il existe (et une ligne vide), profile/instructions.md, puis (ligne vide) profile/machines/<appareil>.md s'il existe.
 # Réécrit seulement si le contenu change.
 render_instructions() {
   local out="$COCKPIT_STATE_DIR/AGENTS.md" extra tmp machine local_file="" sep=""
@@ -106,6 +116,10 @@ render_instructions() {
   {
     cat "$(cockpit_root)/instructions/base.md"
     printf '\n'
+    if [ -f "$(cockpit_root)/instructions/$(os_name).md" ]; then
+      cat "$(cockpit_root)/instructions/$(os_name).md"
+      printf '\n'
+    fi
     if [ -f "$extra" ]; then cat "$extra"; sep=1; fi
     if [ -n "$local_file" ] && [ -f "$local_file" ]; then
       if [ -n "$sep" ]; then printf '\n'; fi
@@ -168,10 +182,9 @@ _link_register_machine() {
 _prune_inactive() {
   local dir="$1" names="$2" link target
   for link in "$dir"/*; do
-    [ -L "$link" ] || continue
-    target="$(readlink "$link")"
+    target="$(os_link_target "$link" 2>/dev/null)" || continue
     _owned_target "$target" || continue
-    printf '%s\n' "$names" | grep -qxF -- "$(basename "$link")" || rm "$link"
+    printf '%s\n' "$names" | grep -qxF -- "$(basename "$link")" || os_link_remove "$link"
   done
 }
 
@@ -250,8 +263,8 @@ _link_stamp() {
 link_due() {
   local gen="$COCKPIT_STATE_DIR/AGENTS.md" head stamp=""
   [ -f "$gen" ] || return 0
-  [ "$(readlink "$HOME/.claude/CLAUDE.md" 2>/dev/null)" = "$gen" ] || return 0
-  [ "$(readlink "$HOME/.codex/AGENTS.md" 2>/dev/null)" = "$gen" ] || return 0
+  [ "$(os_link_target "$HOME/.claude/CLAUDE.md" 2>/dev/null)" = "$gen" ] || return 0
+  [ "$(os_link_target "$HOME/.codex/AGENTS.md" 2>/dev/null)" = "$gen" ] || return 0
   head="$(_engine_head)"
   [ -n "$head" ] || return 1
   [ ! -f "$COCKPIT_STATE_DIR/$LINK_STAMP_NAME" ] || stamp="$(cat "$COCKPIT_STATE_DIR/$LINK_STAMP_NAME")"

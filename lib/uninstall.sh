@@ -21,8 +21,7 @@ _uninstall_latest_backup() {
 _uninstall_skill_links() {
   local link
   for link in "$HOME"/.claude/skills/* "$HOME"/.codex/skills/*; do
-    [ -L "$link" ] || continue
-    _owned_target "$(readlink "$link")" || continue
+    _owned_target "$(os_link_target "$link" 2>/dev/null)" || continue
     printf '%s\n' "$link"
   done
 }
@@ -30,10 +29,10 @@ _uninstall_skill_links() {
 # _uninstall_instruction <lien> : remet l'ancien fichier (copie) ou supprime le lien Cockpit.
 _uninstall_instruction() {
   local dest="$1" name backup
-  [ -L "$dest" ] && _owned_target "$(readlink "$dest")" || return 0
+  _owned_target "$(os_link_target "$dest" 2>/dev/null)" || return 0
   name="$(basename "$dest")"
   backup="$(_uninstall_latest_backup "$name")"
-  rm "$dest"
+  os_link_remove "$dest"
   if [ -n "$backup" ]; then
     cp -pP "$backup" "$dest"
     say_ok "$name remis depuis $backup"
@@ -76,7 +75,7 @@ cmd_uninstall() {
   rm -f "$plist"
   while IFS= read -r link; do
     [ -n "$link" ] || continue
-    rm "$link"
+    os_link_remove "$link"
   done < <(_uninstall_skill_links)
   mcp_remove_owned
   _uninstall_instruction "$HOME/.claude/CLAUDE.md"

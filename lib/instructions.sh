@@ -108,7 +108,7 @@ _instr_ligne() {
     cible="$lire"
   fi
   lignes="$(awk 'END { print NR }' "$lire" 2>/dev/null || echo 0)"
-  if [ -L "$f" ] && [ "$(readlink "$f")" = "$COCKPIT_STATE_DIR/AGENTS.md" ]; then
+  if [ "$(os_link_target "$f" 2>/dev/null)" = "$COCKPIT_STATE_DIR/AGENTS.md" ]; then
     cock=true
   elif instr_secret_probable "$lire"; then
     sec=true

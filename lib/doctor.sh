@@ -10,13 +10,14 @@ _check_links() {
   while IFS="$(printf '\t')" read -r name path; do
     [ -n "$name" ] || continue
     for tool in .claude .codex; do
-      [ "$(readlink "$HOME/$tool/skills/$name" 2>/dev/null)" = "$path" ] \
+      [ "$(os_link_target "$HOME/$tool/skills/$name" 2>/dev/null)" = "$path" ] \
         || missing="$missing $tool/skills/$name"
     done
   done < <(active_skills)
   [ -f "$generated" ] || missing="$missing $generated"
   for tool in .claude/CLAUDE.md .codex/AGENTS.md; do
-    [ "$(readlink "$HOME/$tool" 2>/dev/null)" = "$generated" ] || missing="$missing $tool"
+    { [ "$(os_link_target "$HOME/$tool" 2>/dev/null)" = "$generated" ] \
+      && [ "$(os_link_state "$HOME/$tool" "$generated")" = ok ]; } || missing="$missing $tool"
   done
   if [ -n "$missing" ]; then
     _red "Liens manquants ou incorrects :$missing. Lance \`cockpit link\`."
