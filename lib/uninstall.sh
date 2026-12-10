@@ -1,4 +1,4 @@
-# cockpit uninstall : retire Cockpit de ce Mac, de façon réversible (cockpit restore).
+# cockpit uninstall : retire Cockpit de cette machine, de façon réversible (cockpit restore).
 # shellcheck shell=bash
 
 # _uninstall_latest_backup <nom> : sauvegarde la plus récente au format de link (_backup),

@@ -31,13 +31,13 @@ teardown() {
   chmod -R u+w "$ORIGIN" 2>/dev/null || true
 }
 
-# Publie un changement du profil depuis l'autre Mac.
+# Publie un changement du profil depuis l'autre machine.
 push_profile_from_other() {
   echo "$1" >> "$POTHER/instructions.md"
   git -C "$POTHER" commit -qam "$1" && git -C "$POTHER" push -q
 }
 
-# Publie un changement depuis l'autre Mac.
+# Publie un changement depuis l'autre machine.
 push_from_other() {
   mkdir -p "$OTHER/skills/$1"
   printf -- '---\nname: %s\ndescription: test\n---\n' "$1" > "$OTHER/skills/$1/SKILL.md"
@@ -57,10 +57,10 @@ push_from_other() {
 }
 
 @test "pull avance aussi le profil" {
-  push_profile_from_other "règle de l'autre Mac"
+  push_profile_from_other "règle de l'autre machine"
   run "$COCKPIT" pull
   [ "$status" -eq 0 ]
-  grep -q "règle de l'autre Mac" "$P/instructions.md"
+  grep -q "règle de l'autre machine" "$P/instructions.md"
   [[ "$(tail -n1 "$LOG")" == *" profil OK $(git -C "$P" rev-parse --short HEAD)"* ]]
 }
 

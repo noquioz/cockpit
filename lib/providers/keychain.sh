@@ -120,7 +120,7 @@ provider_store() {
 }
 
 # provider_doctor : lignes ✅/❌ sur la sortie standard, code 1 si l'une est rouge.
-# L'avertissement « un seul Mac » vient de doctor, à partir de provider_capabilities.
+# L'avertissement « une seule machine » vient de doctor, à partir de provider_capabilities.
 provider_doctor() {
   _keychain_unsandboxed 2>&1 || return 1
   if provider_session 2>&1; then

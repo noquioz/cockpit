@@ -14,27 +14,27 @@ usage() {
 Usage : cockpit <commande>
 
   link      Lie les skills et les instructions pour Claude Code et Codex
-  doctor    Vérifie l'état de Cockpit sur ce Mac
+  doctor    Vérifie l'état de Cockpit sur cette machine
             doctor --secrets : éléments à recréer chez le fournisseur (sans valeur)
   pull      Récupère les nouveautés du moteur puis du profil (fast-forward uniquement)
             pull --reprendre : relance les mises à jour suspendues par un retour arrière
   sync      Publie le profil : cockpit sync "<message>"
             Publie le moteur : cockpit sync --moteur "<message>"
-  setup     Installe Cockpit sur ce Mac (crée ou clone le profil au premier lancement)
+  setup     Installe Cockpit sur cette machine (crée ou clone le profil au premier lancement)
             setup --questions [réponses] : prochaine question en JSON, lecture seule (agents)
             setup <réponses> : sans clavier, réponses --profil, --url-profil, --nom, --git-nom,
             --git-email, --fournisseur, --depot-github, --nom-depot, --op-ecriture,
             --bws-jeton-fichier, --bws-projet (ou --sans-questions). Réponse manquante : code 2
-  connexion Connecte ce Mac au gestionnaire de secrets du profil (lien à valider dans le navigateur
+  connexion Connecte cette machine au gestionnaire de secrets du profil (lien à valider dans le navigateur
             pour Proton Pass, validation dans l'app pour 1Password)
   renew     Renouvelle le jeton machine du fournisseur de secrets
   discover  Inventorie en lecture seule les outils, apps et MCP déjà utilisés (JSON)
   backup    Prend un instantané de ce que Cockpit modifie : cockpit backup [--motif <motif>] [--garder]
   restore   Revient au dernier instantané : cockpit restore [--liste | <instantané>] [--oui]
             Si cockpit est cassé : bash ~/.cockpit-backup/dernier/restaurer.sh
-  uninstall Retire Cockpit de ce Mac, réversible : cockpit uninstall [--oui]
+  uninstall Retire Cockpit de cette machine, réversible : cockpit uninstall [--oui]
   secret    Range un secret saisi : cockpit secret <élément> (--file <fichier> | --dialogue [--titre <texte>] [--lien <url>]) [--field <champ>] [--replace]
-            --dialogue ouvre une fenêtre macOS à champ masqué (--vers-fichier <fichier> : écrit la valeur au lieu de la ranger)
+            --dialogue ouvre une fenêtre à champ masqué (--vers-fichier <fichier> : écrit la valeur au lieu de la ranger)
   help      Affiche cette aide
 USAGE
 }

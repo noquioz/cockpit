@@ -4,7 +4,7 @@ Merci de tester Cockpit. Ce guide dit quoi installer, quoi tester en priorité e
 
 ## Prérequis
 
-- Un Mac sous macOS. Homebrew et la connexion à GitHub sont faits par l'installation s'ils manquent.
+- Un Mac sous macOS, ou un PC sous Windows 10 ou 11 avec Git for Windows. Homebrew (ou winget) et la connexion à GitHub sont faits par l'installation s'ils manquent.
 - Un compte GitHub.
 - Claude Code, Codex ou T3 Code, ou plusieurs.
 - Un gestionnaire de secrets parmi Proton Pass, 1Password et Bitwarden Secrets Manager, ou le trousseau macOS pour commencer sans rien créer ailleurs.
@@ -25,7 +25,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/noquioz/cockpit/main/ins
 
 Après le script, ouvre ton agent et tape `/cockpit onboard`. Par l'agent, l'onboarding suit l'installation tout seul.
 
-Avant de commencer, note la commande de retour arrière. Elle existe dès le premier `setup` et remet ce que Cockpit a modifié (instructions, liens de skills, MCP, tâche launchd), même si Cockpit ne marche plus. Homebrew, `gh`, le dépôt GitHub du profil, l'identité de ce Mac chez le gestionnaire et la configuration git globale restent :
+Avant de commencer, note la commande de retour arrière. Elle existe dès le premier `setup` et remet ce que Cockpit a modifié (instructions, liens de skills, MCP, tâche launchd), même si Cockpit ne marche plus. Homebrew, `gh`, le dépôt GitHub du profil, l'identité de cette machine chez le gestionnaire et la configuration git globale restent :
 
 ```bash
 bash ~/.cockpit-backup/dernier/restaurer.sh
@@ -33,7 +33,7 @@ bash ~/.cockpit-backup/dernier/restaurer.sh
 
 ## Quoi tester en priorité
 
-1. **L'installation par l'agent, dans chaque interface**. Colle le message ci-dessus dans Claude Code, dans Codex et dans T3 Code (sur des Macs ou des essais différents). Vérifie que :
+1. **L'installation par l'agent, dans chaque interface**. Colle le message ci-dessus dans Claude Code, dans Codex et dans T3 Code (sur des machines ou des essais différents). Vérifie que :
    - toutes les questions arrivent dans la conversation, en choix à cliquer ou en champ à remplir, avec une option « (Recommandé) »,
    - aucune question n'est posée dans le Terminal et l'agent ne te demande jamais de l'ouvrir (seule exception : installer Homebrew hors T3 Code),
    - la question du dépôt GitHub dit ce qui sera créé avant que rien ne le soit,
@@ -46,7 +46,7 @@ bash ~/.cockpit-backup/dernier/restaurer.sh
 4. **La recommandation de l'onboarding**. `/cockpit onboard` lance `cockpit discover` et te propose des skills d'après tes apps, CLI et MCP. Dis-nous ce qu'il a raté ou proposé à tort.
 5. **La reprise de tes instructions**. Si tu avais déjà un `~/.claude/CLAUDE.md` ou un `~/.codex/AGENTS.md`, vérifie que rien ne s'est perdu et que la répartition proposée tient la route.
 6. **Un service hors catalogue**. Demande à ton agent `/cockpit ajoute <service>` pour un service que tu utilises. Le skill doit être créé dans ton profil et son `test.sh` doit passer.
-7. **Un deuxième Mac**. Clone ton profil sur un autre Mac (étape 10 du guide d'installation), puis vérifie qu'un `cockpit sync` sur l'un arrive sur l'autre après `cockpit pull`.
+7. **Une deuxième machine**, idéalement sous l'autre système (Mac et PC). Clone ton profil sur une autre machine (étape 10 du guide d'installation), puis vérifie qu'un `cockpit sync` sur l'une arrive sur l'autre après `cockpit pull`.
 8. **Le retour arrière**. `cockpit restore` après n'importe quelle étape doit remettre exactement l'état d'avant.
 
 ## Essai sans toucher à ton installation
@@ -145,7 +145,7 @@ Ton agent ne connaît pas ce HOME temporaire. Pour essayer `/cockpit onboard` da
 
 Ouvre une issue avec le modèle **Retour testeur** : [nouvelle issue](https://github.com/noquioz/cockpit/issues/new?template=retour-testeur.md) (modèle dans [.github/ISSUE_TEMPLATE/retour-testeur.md](.github/ISSUE_TEMPLATE/retour-testeur.md)).
 
-- Donne ton Mac et ta version de macOS, ton gestionnaire de secrets, ton agent, l'étape et la commande exacte.
+- Donne ta machine et ta version de macOS ou de Windows, ton gestionnaire de secrets, ton agent, l'étape et la commande exacte.
 - Colle la sortie de `~/Cockpit/bin/cockpit doctor`. Elle ne contient pas de valeur de secret, mais relis-la avant d'envoyer.
 - **Jamais de valeur de secret** dans une issue : ni jeton, ni mot de passe, ni contenu d'un fichier reçu par la saisie sécurisée. Si un secret a fuité, révoque-le chez le service concerné.
 
@@ -153,8 +153,8 @@ Ouvre une issue avec le modèle **Retour testeur** : [nouvelle issue](https://gi
 
 ## Limites connues
 
-- macOS seulement.
+- macOS et Windows. Sous Windows, le skill `google` n'est pas disponible, et le Gestionnaire d'identifiants, les jonctions et la tâche planifiée n'ont été essayés qu'en bac à sable : signale tout écart.
 - Bitwarden : Cockpit ne range pas de secret par le CLI (la valeur passerait en argument de commande). Les secrets se créent dans l'app web Bitwarden.
 - Bitwarden et le trousseau ne masquent pas les valeurs dans la sortie des commandes lancées par `with-secrets`.
-- Le trousseau ne sert qu'un seul Mac, sans journal d'audit.
+- Le trousseau ne sert qu'une seule machine, sans journal d'audit.
 - Le moteur, ses messages et sa documentation sont en français.

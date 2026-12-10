@@ -1,26 +1,26 @@
 ---
 name: secrets
-description: Accès de l'utilisateur aux services (tokens, clés API, mots de passe machine, clés SSH des serveurs) via son gestionnaire de secrets (Proton Pass, 1Password, Bitwarden ou trousseau macOS). Utiliser dès qu'une commande a besoin d'un token ou d'un secret, quand il faut ajouter, renouveler ou vérifier un accès, quand une erreur parle d'authentification, de token expiré ou de référence cockpit:// introuvable, ou pour l'audit des accès des IA (/secrets audit).
+description: Accès de l'utilisateur aux services (tokens, clés API, mots de passe machine, clés SSH des serveurs) via son gestionnaire de secrets (Proton Pass, 1Password, Bitwarden, trousseau macOS ou Gestionnaire d'identifiants Windows). Utiliser dès qu'une commande a besoin d'un token ou d'un secret, quand il faut ajouter, renouveler ou vérifier un accès, quand une erreur parle d'authentification, de token expiré ou de référence cockpit:// introuvable, ou pour l'audit des accès des IA (/secrets audit).
 ---
 
 # Secrets
 
-Les secrets vivent dans le gestionnaire choisi par l'utilisateur (`provider` de `profile/cockpit.json`), jamais dans un fichier, une variable d'environnement persistante ou la conversation. Chaque Mac a une identité machine limitée au seul coffre (ou projet) de Cockpit, dont le jeton est dans le trousseau macOS. Elle est en lecture seule par défaut, sauf si l'utilisateur l'a élargie pour la saisie sécurisée.
+Les secrets vivent dans le gestionnaire choisi par l'utilisateur (`provider` de `profile/cockpit.json`), jamais dans un fichier, une variable d'environnement persistante ou la conversation. Chaque machine a une identité limitée au seul coffre (ou projet) de Cockpit, dont le jeton est dans le coffre local du système (trousseau macOS, Gestionnaire d'identifiants Windows). Elle est en lecture seule par défaut, sauf si l'utilisateur l'a élargie pour la saisie sécurisée.
 
 ## Fournisseurs
 
-| | Proton Pass | 1Password | Bitwarden Secrets Manager | Trousseau macOS |
+| | Proton Pass | 1Password | Bitwarden Secrets Manager | Coffre local (trousseau macOS ou Gestionnaire d'identifiants Windows) |
 |---|---|---|---|---|
 | Sortie masquée | oui | oui | non | non |
 | Journal d'audit | oui | oui (offre Business) | oui (événements) | non |
-| Plusieurs Macs | oui | oui | oui | non, un seul Mac |
-| Écriture par `cockpit secret` | si l'agent de ce Mac est éditeur | si le Service Account a `write_items` | impossible par le CLI (la valeur passerait en argument) : créer le secret dans l'app web, clé `<élément>/<champ>` | oui |
+| Plusieurs machines | oui | oui | oui | non, une seule machine |
+| Écriture par `cockpit secret` | si l'agent de cette machine est éditeur | si le Service Account a `write_items` | impossible par le CLI (la valeur passerait en argument) : créer le secret dans l'app web, clé `<élément>/<champ>` | oui |
 | Où créer un jeton ou un secret | app Proton Pass, coffre Cockpit | app 1Password, coffre Cockpit | app web Bitwarden, projet Cockpit | pas d'app : tout passe par `cockpit secret` |
 | Serveur | sans objet | sans objet | bitwarden.com par défaut. Compte hébergé en Europe ou auto-hébergé : `BWS_SERVER_URL` ou `bws config server-base <adresse>` | sans objet |
 
 Pour savoir lequel est actif : `~/Cockpit/bin/cockpit doctor`.
 
-**Sortie non masquée (Bitwarden, trousseau)** : les valeurs peuvent apparaître telles quelles dans la sortie de la commande. Ne jamais afficher l'environnement (`env`, `printenv`, `set -x`) et ne jamais faire écho à une variable de secret. Trousseau : les valeurs n'existent que sur ce Mac, `cockpit doctor --secrets` liste les éléments à recréer en cas de perte.
+**Sortie non masquée (Bitwarden, trousseau)** : les valeurs peuvent apparaître telles quelles dans la sortie de la commande. Ne jamais afficher l'environnement (`env`, `printenv`, `set -x`) et ne jamais faire écho à une variable de secret. Coffre local : les valeurs n'existent que sur cette machine, `cockpit doctor --secrets` liste les éléments à recréer en cas de perte.
 
 ## Lancer une commande avec des secrets
 
@@ -43,7 +43,7 @@ WS="$HOME/Cockpit/skills/secrets/scripts/with-secrets"
 | Code | Signification | Que faire |
 |---|---|---|
 | 2 | Mauvais usage, ou ligne du fichier de références qui n'est pas `VAR=cockpit://<élément>/<champ>` | Corriger l'appel (`--` obligatoire avant la commande) ou la ligne signalée. |
-| 3 | Mac non initialisé, profil absent ou illisible | Proposer `~/Cockpit/bin/cockpit setup` (ou `cockpit doctor`) à l'utilisateur. |
+| 3 | Machine non initialisée, profil absent ou illisible | Proposer `~/Cockpit/bin/cockpit setup` (ou `cockpit doctor`) à l'utilisateur. |
 | 4 | Jeton machine expiré ou révoqué | Proposer `/cockpit renew`. |
 | 5 | Pas de `profile/secrets/<service>.env` pour ce service | Le service n'est pas branché : `/cockpit ajoute <service>`. |
 | 6 | Lancé dans le bac à sable de Codex | Relancer la même commande avec un accès complet. |
@@ -59,7 +59,7 @@ WS="$HOME/Cockpit/skills/secrets/scripts/with-secrets"
      ```bash
      "$HOME/Cockpit/bin/cockpit" secret <service>-<compte> --file <fichier> [--field <champ>] [--replace]
      ```
-   - **Ailleurs (Claude Code, Codex)** : `--dialogue` ouvre une fenêtre macOS à champ masqué dans la session de l'utilisateur, avec un bouton « Ouvrir la page » vers `--lien`. La valeur va directement au gestionnaire, sans passer par un argument, une sortie ni la conversation :
+   - **Ailleurs (Claude Code, Codex)** : `--dialogue` ouvre une fenêtre à champ masqué (macOS ou Windows) dans la session de l'utilisateur, avec un bouton « Ouvrir la page » vers `--lien`. La valeur va directement au gestionnaire, sans passer par un argument, une sortie ni la conversation :
      ```bash
      "$HOME/Cockpit/bin/cockpit" secret <service>-<compte> --dialogue --titre "Jeton <service> (droits : …)" --lien https://<page du jeton> [--field <champ>] [--replace]
      ```
@@ -79,11 +79,11 @@ Ne pas lire le fichier reçu, ne pas l'utiliser autrement.
 
 **En dernier recours**, seulement si ni la saisie sécurisée ni `--dialogue` ne sont possibles (session SSH ou sans écran, fenêtre impossible) ou si l'écriture est refusée (identité en lecture seule, Bitwarden sans écriture par le CLI) : l'utilisateur saisit lui-même dans l'app du fournisseur, coffre ou projet Cockpit, titre `<service>-<compte>` (unique), champ **caché** `token`.
 
-Rendre l'identité d'un autre Mac éditrice élargit ses droits : à faire seulement avec l'accord de l'utilisateur, depuis sa session personnelle chez le fournisseur.
+Rendre l'identité d'une autre machine éditrice élargit ses droits : à faire seulement avec l'accord de l'utilisateur, depuis sa session personnelle chez le fournisseur.
 
 ## Audit
 
-`/secrets audit` : consulter le journal d'audit du fournisseur (Proton : `pass-cli agent monitor cockpit-<nom-du-mac>`, nom exact via `cockpit doctor`). Cela exige la session personnelle de l'utilisateur. Si la commande échoue, lui donner la commande à lancer dans son terminal. Le trousseau n'a pas de journal d'audit.
+`/secrets audit` : consulter le journal d'audit du fournisseur (Proton : `pass-cli agent monitor cockpit-<nom-de-la-machine>`, nom exact via `cockpit doctor`). Cela exige la session personnelle de l'utilisateur. Si la commande échoue, lui donner la commande à lancer dans son terminal. Le trousseau n'a pas de journal d'audit.
 
 ## Règles
 

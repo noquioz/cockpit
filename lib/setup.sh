@@ -242,7 +242,7 @@ _setup_profile() {
     return 3
   fi
   [ -n "$SETUP_AGENT" ] \
-    || printf '%s\n' "Aucun profil Cockpit sur ce Mac." "  1) Cloner un profil existant (URL d'un dépôt git)" "  2) Créer un profil" >&2
+    || printf '%s\n' "Aucun profil Cockpit sur cette machine." "  1) Cloner un profil existant (URL d'un dépôt git)" "  2) Créer un profil" >&2
   choice="$(_setup_ask profil "Choix [1/2] : ")" || return
   case "$choice" in
     1|cloner) _setup_clone_profile "$dir" ;;
@@ -288,13 +288,13 @@ _setup_provider() {
       onepassword) label="1Password" ;;
       proton) label="Proton Pass" ;;
       bitwarden) label="Bitwarden Secrets Manager" ;;
-      keychain) label="Trousseau macOS" ;;
+      keychain) label="$(os_secret_label)" ;;
     esac
     if [ "$type" = "$reco" ]; then
       label="$label (recommandé)"
       default="$n"
     fi
-    [ "$type" != keychain ] || label="$label, un seul Mac et sans journal d'audit"
+    [ "$type" != keychain ] || label="$label, une seule machine et sans journal d'audit"
     printf '  %s) %s\n' "$n" "$label" >&2
   done
   choice="$(_setup_ask fournisseur "Choix [$default] : ")"

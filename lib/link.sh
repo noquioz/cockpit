@@ -174,7 +174,7 @@ _link_profile_ready() {
 _link_register_machine() {
   local machine p marker rel
   if ! machine="$(cockpit_machine 2>/dev/null)" || ! skill_name_ok "$machine"; then
-    say_warn "Nom de ce Mac illisible : appareil non enregistré, instructions propres à l'appareil ignorées."
+    say_warn "Nom de cette machine illisible : appareil non enregistré, instructions propres à l'appareil ignorées."
     return 0
   fi
   p="$(profile_dir)"

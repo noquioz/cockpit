@@ -1,0 +1,39 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Outils
+        run: brew install bats-core jq ripgrep
+      - name: Suite bats (macOS et Windows simulés)
+        run: bats tests/
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - name: Fins de ligne
+        run: |
+          bad="$(git ls-files --eol | awk '$1 == "i/crlf" { n++ } END { print n + 0 }')"
+          [ "$bad" -eq 0 ] || { echo "$bad fichier(s) en CRLF dans l'index"; exit 1; }
+      - name: Syntaxe des scripts bash
+        run: |
+          git ls-files '*.sh' bin/cockpit skills/secrets/scripts/with-secrets | while IFS= read -r f; do
+            bash -n "$f" || exit 1
+          done
+      - name: Couche Windows sur un vrai Windows
+        run: tests/windows/smoke.sh

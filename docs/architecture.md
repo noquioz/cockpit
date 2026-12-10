@@ -1,6 +1,6 @@
 # Architecture
 
-Cockpit donne à Claude Code et à Codex les mêmes skills, les mêmes instructions globales et un accès aux secrets qui ne passe jamais par la conversation, sur tous tes Macs.
+Cockpit donne à Claude Code et à Codex les mêmes skills, les mêmes instructions globales et un accès aux secrets qui ne passe jamais par la conversation, sur toutes tes machines.
 
 ## Deux dépôts : le moteur et le profil
 
@@ -31,8 +31,8 @@ Les améliorations du moteur t'arrivent sans conflit, puisque tes changements vi
 ```text
 profile/
   cockpit.json         version, propriétaire, fournisseur, skills activés, réglages des services
-  instructions.md      tes instructions communes à tous tes Macs
-  machines/<mac>.md    instructions propres à un Mac
+  instructions.md      tes instructions communes à toutes tes machines
+  machines/<mac>.md    instructions propres à une machine
   skills/<service>/    tes propres skills
   knowledge/           tes fiches de référence (comptes, serveurs, domaines)
   mcp/servers.json     tes MCP, déclarés une fois pour les deux agents
@@ -40,19 +40,35 @@ profile/
   neutralite.txt       tes motifs personnels, que le moteur ne doit jamais contenir
 ```
 
+## Couche système
+
+Le moteur est le même sous macOS et sous Windows (dans Git Bash). Tout ce qui dépend du système passe par `lib/os/os.sh`, qui charge `lib/os/macos.sh` ou `lib/os/windows.sh` selon `uname -s` (ou `COCKPIT_OS`). Les deux fichiers offrent les mêmes fonctions `os_*`, et aucun autre fichier du moteur n'appelle directement un outil propre à un système.
+
+| | macOS | Windows |
+|---|---|---|
+| Dossier d'état | `~/Library/Application Support/cockpit` | `%LOCALAPPDATA%\cockpit` |
+| Liens | liens symboliques | liens symboliques (mode développeur), sinon jonction pour un dossier et copie pour un fichier |
+| Tâche horaire | launchd | Planificateur de tâches |
+| Coffre local | trousseau (`security`) | Gestionnaire d'identifiants (`lib/os/windows/credman.ps1`) |
+| Fenêtre de saisie | AppleScript | WinForms (`lib/os/windows/dialog.ps1`) |
+| Paquets | Homebrew | winget |
+| Lanceurs | aucun | `cockpit`, `with-secrets` et `cockpit-bash` pour PowerShell |
+
+Une copie est notée dans `copies.list` du dossier d'état avec son empreinte. `cockpit link` remplace une copie intacte et sauvegarde d'abord une copie modifiée à la main. Un serveur MCP ou un skill du catalogue peut se limiter à un système par son champ `os`.
+
 ## Gestionnaires de secrets
 
-`provider.type` de `cockpit.json` choisit l'adaptateur `lib/providers/<type>.sh`. Chaque adaptateur offre la même interface : installer le CLI, créer l'identité de ce Mac, renouveler son jeton, ouvrir une session, lancer une commande avec les valeurs, ranger un secret, et ses contrôles pour `doctor`.
+`provider.type` de `cockpit.json` choisit l'adaptateur `lib/providers/<type>.sh`. Chaque adaptateur offre la même interface : installer le CLI, créer l'identité de cette machine, renouveler son jeton, ouvrir une session, lancer une commande avec les valeurs, ranger un secret, et ses contrôles pour `doctor`.
 
-| | Proton Pass | 1Password | Bitwarden Secrets Manager | Trousseau macOS |
+| | Proton Pass | 1Password | Bitwarden Secrets Manager | Coffre local |
 |---|---|---|---|---|
-| Identité de ce Mac | agent `cockpit-<mac>` | service account `cockpit-<mac>` | machine account `cockpit-<mac>` | aucune |
-| Limitée à | coffre `Cockpit` | coffre `Cockpit` | projet de Cockpit | ce Mac |
+| Identité de cette machine | agent `cockpit-<mac>` | service account `cockpit-<mac>` | machine account `cockpit-<mac>` | aucune |
+| Limitée à | coffre `Cockpit` | coffre `Cockpit` | projet de Cockpit | cette machine |
 | Sortie masquée | oui | oui | non | non |
 | Journal d'audit | oui | offre Business | oui | non |
-| Plusieurs Macs | oui | oui | oui | non |
+| Plusieurs machines | oui | oui | oui | non |
 
-Le jeton de l'identité machine est rangé dans le trousseau macOS de ce Mac. Chaque Mac a sa propre identité sur le même coffre : un élément de coffre n'est jamais lié à un appareil.
+Le coffre local est le trousseau macOS, ou le Gestionnaire d'identifiants sous Windows. Le jeton de l'identité machine y est rangé, quel que soit le fournisseur. Chaque machine a sa propre identité sur le même coffre : un élément de coffre n'est jamais lié à un appareil.
 
 ## Le flux `with-secrets`
 
@@ -70,7 +86,7 @@ Pour lancer une commande avec ses secrets :
 
 1. `with-secrets` charge l'adaptateur du fournisseur choisi dans le profil (code 3 si le profil manque ou est illisible).
 2. Il lit `profile/secrets/notion.env` (code 5 s'il manque) et vérifie chaque ligne (code 2 si l'une est invalide).
-3. Il ouvre la session de l'identité machine (code 3 si ce Mac n'est pas initialisé, 4 si le jeton est expiré, 6 dans le bac à sable de Codex).
+3. Il ouvre la session de l'identité machine (code 3 si cette machine n'est pas initialisée, 4 si le jeton est expiré, 6 dans le bac à sable de Codex).
 4. L'adaptateur traduit chaque référence pour son fournisseur et lance la commande avec les valeurs en variables d'environnement. Les jetons machine de tous les fournisseurs en sont retirés.
 5. Avec Proton Pass et 1Password, les valeurs sont masquées si la commande les affiche. La raison (`--reason`) part dans le journal d'audit du fournisseur.
 
@@ -78,11 +94,12 @@ Une valeur n'apparaît jamais dans un argument de processus, une sortie de Cockp
 
 ## Instructions et liens
 
-`cockpit link` assemble les instructions globales dans `~/Library/Application Support/cockpit/AGENTS.md` :
+`cockpit link` assemble les instructions globales dans `AGENTS.md`, dans le dossier d'état (voir [Couche système](#couche-système)) :
 
 1. `instructions/base.md` du moteur,
-2. `profile/instructions.md`,
-3. `profile/machines/<mac>.md` s'il existe, où `<mac>` est le nom local de ce Mac en minuscules.
+2. `instructions/macos.md` ou `instructions/windows.md`, selon le système,
+3. `profile/instructions.md`,
+4. `profile/machines/<mac>.md` s'il existe, où `<mac>` est le nom local de cette machine en minuscules.
 
 Ce fichier est lié comme `~/.claude/CLAUDE.md` et `~/.codex/AGENTS.md`. Les skills actifs (`skills/`, ceux du catalogue listés dans `cockpit.json`, ceux de `profile/skills/`) sont liés dans `~/.claude/skills` et `~/.codex/skills`. Les MCP de `profile/mcp/servers.json` sont rendus pour Claude Code et pour Codex, avec `with-secrets` quand ils ont besoin d'un jeton.
 
@@ -90,7 +107,8 @@ Un fichier d'instructions qui n'est pas déjà un lien vers Cockpit est sauvegar
 
 ## Synchronisation
 
-- La tâche launchd `ch.cockpit.pull` lance `cockpit pull` toutes les heures : le moteur puis le profil, en avance rapide uniquement, puis `link` si quelque chose a changé. Le journal est dans `~/Library/Logs/cockpit/pull.log`.
+- Une tâche horaire lance `cockpit pull` : le moteur puis le profil, en avance rapide uniquement, puis `link` si quelque chose a changé. Sous macOS, c'est la tâche launchd `ch.cockpit.pull`, avec son journal dans `~/Library/Logs/cockpit/pull.log`. Sous Windows, c'est la tâche planifiée `Cockpit\pull`, lancée sans fenêtre par `wscript`, avec son journal dans `%LOCALAPPDATA%\cockpit\logs\pull.log`.
+- Un profil partagé entre un Mac et un PC garde des fins de ligne LF : `.gitattributes` l'impose dans le moteur et dans le profil, et `setup` règle `core.autocrlf=false` sur les deux dépôts.
 - `cockpit sync "<message>"` publie le profil après avoir vérifié qu'aucun secret probable n'y est en clair.
 - `cockpit sync --moteur "<message>"` publie le moteur, refusé s'il contient un motif de `profile/neutralite.txt`. Sans droit d'écriture, passe par un fork et une pull request.
 
@@ -98,7 +116,7 @@ Un fichier d'instructions qui n'est pas déjà un lien vers Cockpit est sauvegar
 
 Avant toute opération qui modifie la machine, Cockpit prend un instantané dans `~/.cockpit-backup/<date-heure>-<motif>/` (dossier en mode 700) :
 
-- une copie exacte des instructions, des liens de skills, de `~/.codex/config.toml`, des MCP de Claude Code écrits par Cockpit, du plist launchd et du dossier d'état,
+- une copie exacte des instructions, des liens de skills, de `~/.codex/config.toml`, des MCP de Claude Code écrits par Cockpit, du plist launchd (sous Windows, du lanceur de la tâche planifiée) et du dossier d'état,
 - les commits du moteur et du profil, et les changements non committés du profil par une référence git,
 - `manifest.json` (date, motif, appareil, version, ce qui existait ou non),
 - `restaurer.sh`, script bash 3.2 autonome qui ne charge rien du moteur.

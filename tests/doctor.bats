@@ -172,7 +172,7 @@ esac'
   git -C "$P" remote remove origin
   run "$COCKPIT" doctor
   [ "$status" -eq 1 ]
-  [[ "$output" == *"❌"*"sans dépôt distant"*"rien n'est sauvegardé hors de ce Mac"* ]]
+  [[ "$output" == *"❌"*"sans dépôt distant"*"rien n'est sauvegardé hors de cette machine"* ]]
 }
 
 @test "doctor rouge si le profil est hors de git" {
@@ -202,12 +202,12 @@ esac'
   [[ "$output" == *"⚠️"*"Profil"*"non publiés"* ]]
 }
 
-@test "fournisseur sans copie hors de ce Mac : avertissement, renvoi à doctor --secrets" {
+@test "fournisseur sans copie hors de cette machine : avertissement, renvoi à doctor --secrets" {
   load_libs
   provider_capabilities() { printf 'masks_output=non\naudit_log=non\nmulti_machine=non\n'; }
   run _check_backup
   [ "$status" -eq 0 ]
-  [[ "$output" == *"⚠️"*"que sur ce Mac"*"solution de départ"*"cockpit doctor --secrets"* ]]
+  [[ "$output" == *"⚠️"*"que sur cette machine"*"solution de départ"*"cockpit doctor --secrets"* ]]
   [[ "$output" != *"❌"* ]]
 }
 
@@ -346,16 +346,16 @@ esac'
   [[ "$output" != *"appareil"* ]]
 }
 
-@test "doctor : fournisseur trousseau et deux appareils, avertissement un seul Mac" {
+@test "doctor : fournisseur trousseau et deux appareils, avertissement une seule machine" {
   jq '.provider.type = "keychain"' "$P/cockpit.json" > "$BATS_TEST_TMPDIR/j"
   mv "$BATS_TEST_TMPDIR/j" "$P/cockpit.json"
   : > "$P/machines/autre.connu"
   stub security 'exit 44'
   run "$COCKPIT" doctor
-  [[ "$output" == *"le trousseau ne sert qu'un seul Mac"* ]]
+  [[ "$output" == *"le trousseau ne sert qu'une seule machine"* ]]
   rm "$P/machines/autre.connu"
   run "$COCKPIT" doctor
-  [[ "$output" != *"le trousseau ne sert qu'un seul Mac"* ]]
+  [[ "$output" != *"le trousseau ne sert qu'une seule machine"* ]]
 }
 
 # Remplace les liens d'instructions par de vrais fichiers, puis relance link.

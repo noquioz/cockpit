@@ -1,4 +1,4 @@
-# Adaptateur Bitwarden Secrets Manager : machine account de ce Mac (identité machine), projet
+# Adaptateur Bitwarden Secrets Manager : machine account de cette machine (identité machine), projet
 # provider.vault (identifiant du projet). Chargé par provider_load (lib/provider.sh).
 # Interface décrite dans lib/provider.sh.
 # Un secret Bitwarden a pour clé « <élément>/<champ> ». Le jeton d'accès du machine account
@@ -70,7 +70,7 @@ _bws_load_token() {
     36) _BWS_TOKEN=""; return 3 ;;
   esac
   _BWS_TOKEN=""
-  say_err "Mac non initialisé : aucun jeton de machine account pour $agent dans le trousseau. Lance \`cockpit setup\`."
+  say_err "Machine non initialisée : aucun jeton de machine account pour $agent dans le coffre local ($(os_secret_label)). Lance \`cockpit setup\`."
   return 3
 }
 
@@ -326,10 +326,10 @@ _bws_ask_token() {
     return 1
   fi
   printf '%s' "$token" | keychain_put "$BWS_KEYCHAIN_SERVICE" "$agent" >/dev/null 2>&1 || {
-    say_err "Le jeton de $agent n'a pas pu être enregistré dans le trousseau."
+    say_err "Le jeton de $agent n'a pas pu être enregistré dans le coffre local ($(os_secret_label))."
     return 1
   }
-  say_ok "Jeton du machine account $agent rangé dans le trousseau."
+  say_ok "Jeton du machine account $agent rangé dans le coffre local ($(os_secret_label))."
 }
 
 # _bws_set_project <id> : écrit provider.vault dans profile/cockpit.json, autres clés conservées.
@@ -408,7 +408,7 @@ _bws_agent_setup() {
   elif keychain_has "$BWS_KEYCHAIN_SERVICE" "$(agent_name)" && provider_session 2>/dev/null \
       && _BWS_PROJECTS="$(_bws project list --output json </dev/null 2>/dev/null)" \
       && printf '%s' "$_BWS_PROJECTS" | jq -e 'type == "array"' >/dev/null 2>&1; then
-    say_ok "Jeton du machine account $(agent_name) repris du trousseau."
+    say_ok "Jeton du machine account $(agent_name) repris du coffre local ($(os_secret_label))."
   else
     _BWS_TOKEN=""
     _BWS_PROJECTS=""

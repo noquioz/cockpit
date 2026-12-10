@@ -213,7 +213,7 @@ provider_load; printf donnee | provider_run "$1" -- sh -c "cat > \"\$CONTRACT_OU
   [ "$status" -eq 2 ]
 }
 
-@test "session : Mac non initialisé, code 3 sans appel à bws" {
+@test "session : Machine non initialisée, code 3 sans appel à bws" {
   rm -f "$FAKE_KC/cockpit-bitwarden-ma@cockpit-testmac"
   _contract_env 'DEMO_TOKEN=cockpit://demo-test/token'
   provider_call provider_run "$CONTRACT_ENV" -- true

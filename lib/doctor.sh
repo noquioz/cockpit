@@ -1,4 +1,4 @@
-# cockpit doctor : état de Cockpit sur ce Mac.
+# cockpit doctor : état de Cockpit sur cette machine.
 # shellcheck shell=bash
 
 _DOCTOR_FAILED=0
@@ -93,27 +93,27 @@ _check_sync() {
 }
 
 # _check_backup : le profil doit avoir un distant et ne pas garder de commit non poussé
-# plus de 7 jours. Avertit si le fournisseur ne garde les valeurs que sur ce Mac.
+# plus de 7 jours. Avertit si le fournisseur ne garde les valeurs que sur cette machine.
 _check_backup() {
   local profile oldest
   profile="$(profile_dir)"
   # Profil absent : déjà signalé par provider_load.
   [ -f "$profile/cockpit.json" ] || return 0
   if ! own_repo "$profile"; then
-    _red "Profil hors de git : rien n'est sauvegardé hors de ce Mac. Lance \`cockpit setup\`."
+    _red "Profil hors de git : rien n'est sauvegardé hors de cette machine. Lance \`cockpit setup\`."
   elif ! git -C "$profile" rev-parse '@{u}' >/dev/null 2>&1; then
-    _red "Profil sans dépôt distant : rien n'est sauvegardé hors de ce Mac. Ajoute un dépôt privé (git -C \"$profile\" remote add origin <url>, puis git push -u origin main)."
+    _red "Profil sans dépôt distant : rien n'est sauvegardé hors de cette machine. Ajoute un dépôt privé (git -C \"$profile\" remote add origin <url>, puis git push -u origin main)."
   else
     oldest="$(git -C "$profile" log '@{u}..HEAD' --format=%ct | tail -n 1)"
     if [ -n "$oldest" ] && [ $(( $(date +%s) - oldest )) -gt 604800 ]; then
-      _red "Profil : des commits ne sont pas poussés depuis plus de 7 jours, ils ne sont sauvegardés que sur ce Mac. Lance \`cockpit sync\`."
+      _red "Profil : des commits ne sont pas poussés depuis plus de 7 jours, ils ne sont sauvegardés que sur cette machine. Lance \`cockpit sync\`."
     else
       say_ok "Profil sauvegardé sur son dépôt distant"
     fi
   fi
   if declare -F provider_capabilities >/dev/null \
     && provider_capabilities | grep -qx 'multi_machine=non'; then
-    say_warn "Les valeurs des secrets n'existent que sur ce Mac : c'est une solution de départ. En cas de perte du Mac, \`cockpit doctor --secrets\` liste les éléments à recréer." 2>&1
+    say_warn "Les valeurs des secrets n'existent que sur cette machine : c'est une solution de départ. En cas de perte de la machine, \`cockpit doctor --secrets\` liste les éléments à recréer." 2>&1
   fi
   return 0
 }
@@ -133,7 +133,7 @@ _check_machines() {
   done
   provider="$(jq -r '.provider.type // empty' "$(profile_dir)/cockpit.json" 2>/dev/null || true)"
   if [ "$provider" = keychain ] && [ "$count" -gt 1 ]; then
-    say_warn "Plusieurs appareils sont inscrits mais le trousseau ne sert qu'un seul Mac : choisis un fournisseur de secrets multi-appareils (proton, onepassword ou bitwarden)." 2>&1
+    say_warn "Plusieurs appareils sont inscrits mais le trousseau ne sert qu'une seule machine : choisis un fournisseur de secrets multi-appareils (proton, onepassword ou bitwarden)." 2>&1
   fi
   return 0
 }

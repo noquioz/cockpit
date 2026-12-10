@@ -1,4 +1,4 @@
-# Adaptateur Proton Pass : agent de ce Mac (identité machine), coffre provider.vault.
+# Adaptateur Proton Pass : agent de cette machine (identité machine), coffre provider.vault.
 # Chargé par provider_load (lib/provider.sh). Interface décrite dans lib/provider.sh.
 # shellcheck shell=bash
 
@@ -28,7 +28,7 @@ require_unsandboxed() {
   fi
 }
 
-# Affiche le token de l'agent de ce Mac, lu dans le trousseau macOS.
+# Affiche le token de l'agent de cette machine, lu dans le trousseau macOS.
 agent_token() {
   local rc=0 agent
   agent="$(agent_name)" || return 3
@@ -36,7 +36,7 @@ agent_token() {
   case "$rc" in
     0) return 0 ;;
     36) ;;
-    *) say_err "Mac non initialisé : aucun token pour $agent dans le trousseau, lance \`cockpit setup\`." ;;
+    *) say_err "Machine non initialisée : aucun token pour $agent dans le coffre local ($(os_secret_label)), lance \`cockpit setup\`." ;;
   esac
   return 3
 }
@@ -182,7 +182,7 @@ provider_store() {
       '{title: $title, note: env.COCKPIT_NOTE, extra_fields: [],
         sections: [{section_name: "Cockpit", fields: [{field_name: $field, field_type: "hidden", value: .}]}]}' \
     | pass-cli item create custom --vault-name "$vault" --from-template - >/dev/null 2>&1 \
-    || { say_err "Écriture refusée par Proton : l'agent de ce Mac doit être éditeur du coffre « $vault » (skill secrets)."; return 1; }
+    || { say_err "Écriture refusée par Proton : l'agent de cette machine doit être éditeur du coffre « $vault » (skill secrets)."; return 1; }
   if [ -n "$old" ]; then
     # Une ligne « share_id id » par ancien exemplaire.
     while read -r share id; do
@@ -264,7 +264,7 @@ _store_agent_token() {
     *[\"\\[:space:]]*) say_err "Token Proton au format inattendu : rien n'a été enregistré."; return 1 ;;
   esac
   printf '%s' "$token" | keychain_put "$KEYCHAIN_SERVICE" "$agent" 2>/dev/null || {
-    say_err "Le token de $agent n'a pas pu être enregistré dans le trousseau."
+    say_err "Le token de $agent n'a pas pu être enregistré dans le coffre local ($(os_secret_label))."
     return 1
   }
   rm -rf "$PASS_SESSION_DIR"
