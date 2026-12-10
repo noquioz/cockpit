@@ -57,7 +57,7 @@ cat "$STATE/token" 2>/dev/null || echo faux-token-de-test'
   [ "$status" -eq 0 ]
   ! grep -q "launchctl" "$STUB_LOG" || false
   [ ! -e "$HOME/Library/LaunchAgents/ch.cockpit.pull.plist" ]
-  [[ "$output" == *"Synchronisation horaire non installée (COCKPIT_SKIP_LAUNCHD)"* ]]
+  [[ "$output" == *"Synchronisation horaire non installée"* ]]
 }
 
 @test "COCKPIT_KEYCHAIN : les jetons machine passent par le trousseau d'essai" {

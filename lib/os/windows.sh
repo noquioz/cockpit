@@ -122,3 +122,46 @@ os_link_remove() {
   fi
   _os_copies_drop "$1"
 }
+
+# --- Tâche horaire (Planificateur de tâches) ----------------------------------
+_OS_TASK='Cockpit\pull'
+_OS_VBS="$COCKPIT_STATE_DIR/pull.vbs"
+
+os_schedule_label() { printf 'Planificateur de tâches\n'; }
+
+os_schedule_file() { printf '%s\n' "$_OS_VBS"; }
+
+# Le lanceur .vbs (sans fenêtre) appelle bash.exe de Git avec cockpit pull. Chemins entre
+# apostrophes dans la commande bash : un chemin qui en contient une est refusé.
+os_schedule_install() {
+  local root template content
+  root="$(cockpit_root)"
+  case "$root$LOG_DIR" in
+    *"'"*|*'"'*) say_err "Chemin avec une apostrophe ou un guillemet ($root) : tâche horaire non installée."; return 1 ;;
+  esac
+  template="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)/windows/pull.vbs.template"
+  content="$(cat "$template")"
+  content="${content//__BASH__/$(os_bash_path)}"
+  content="${content//__ROOT__/$root}"
+  content="${content//__COCKPIT__/$root/bin/cockpit}"
+  content="${content//__LOG__/$LOG_DIR/pull-tache.log}"
+  mkdir -p "$COCKPIT_STATE_DIR" "$LOG_DIR"
+  printf '%s\n' "$content" | sed 's/$/\r/' > "$_OS_VBS"
+  if schtasks //Create //F //SC HOURLY //TN "$_OS_TASK" //TR "wscript.exe \"$(cygpath -w "$_OS_VBS")\"" >/dev/null 2>&1; then
+    say_ok "Synchronisation horaire installée (Planificateur de tâches)."
+    return 0
+  fi
+  say_err "Le Planificateur de tâches refuse la tâche $_OS_TASK : lance schtasks /Create /SC HOURLY /TN $_OS_TASK /TR \"wscript.exe $(cygpath -w "$_OS_VBS")\" dans PowerShell."
+  return 1
+}
+
+os_schedule_status() { schtasks //Query //TN "$_OS_TASK" >/dev/null 2>&1; }
+
+os_schedule_missing_msg() { printf 'Tâche planifiée %s absente : lance `cockpit setup`.\n' "$_OS_TASK"; }
+
+os_schedule_remove() {
+  if [ -z "${COCKPIT_SKIP_SCHEDULE:-}${COCKPIT_SKIP_LAUNCHD:-}" ]; then
+    schtasks //Delete //F //TN "$_OS_TASK" >/dev/null 2>&1 || true
+  fi
+  rm -f "$_OS_VBS"
+}

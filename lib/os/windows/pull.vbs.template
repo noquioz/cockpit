@@ -1,0 +1,3 @@
+' Généré par Cockpit : lance cockpit pull sans ouvrir de fenêtre (Planificateur de tâches).
+Set sh = CreateObject("WScript.Shell")
+sh.Run """__BASH__"" -c ""COCKPIT_ROOT='__ROOT__' '__COCKPIT__' pull >> '__LOG__' 2>&1""", 0, False

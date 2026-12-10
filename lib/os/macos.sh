@@ -48,3 +48,46 @@ os_link_state() { printf 'ok\n'; }
 
 # os_link_remove <lien> : retire le lien, jamais ce vers quoi il pointe.
 os_link_remove() { rm -f "$1"; }
+
+# --- Tâche horaire (launchd) --------------------------------------------------
+_OS_PLIST="$HOME/Library/LaunchAgents/ch.cockpit.pull.plist"
+
+os_schedule_label() { printf 'launchd\n'; }
+
+# os_schedule_file : fichier qui décrit la tâche (sauvegardé dans les instantanés).
+os_schedule_file() { printf '%s\n' "$_OS_PLIST"; }
+
+os_schedule_install() {
+  local root template content domain try
+  root="$(cockpit_root)"
+  template="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/launchd/ch.cockpit.pull.plist.template"
+  domain="gui/$(id -u)"
+  content="$(cat "$template")"
+  content="${content//__COCKPIT_ROOT__/$root}"
+  content="${content//__LOG_DIR__/$LOG_DIR}"
+  content="${content//__HOME__/$HOME}"
+  mkdir -p "$(dirname "$_OS_PLIST")" "$LOG_DIR"
+  printf '%s\n' "$content" > "$_OS_PLIST"
+  launchctl bootout "$domain/ch.cockpit.pull" >/dev/null 2>&1 || true
+  # bootout est asynchrone : bootstrap peut échouer un court instant (« Bootstrap failed: 5 »).
+  for try in 1 2 3 4 5; do
+    if launchctl bootstrap "$domain" "$_OS_PLIST" 2>/dev/null; then
+      say_ok "Synchronisation horaire installée."
+      return 0
+    fi
+    sleep 1
+  done
+  say_err "launchd refuse de charger ch.cockpit.pull, essaie : launchctl bootstrap $domain \"$_OS_PLIST\""
+  return 1
+}
+
+os_schedule_status() { launchctl list ch.cockpit.pull >/dev/null 2>&1; }
+
+os_schedule_missing_msg() { printf 'Tâche launchd ch.cockpit.pull absente : lance `cockpit setup`.\n'; }
+
+os_schedule_remove() {
+  if [ -z "${COCKPIT_SKIP_SCHEDULE:-}${COCKPIT_SKIP_LAUNCHD:-}" ]; then
+    launchctl bootout "gui/$(id -u)/ch.cockpit.pull" >/dev/null 2>&1 || true
+  fi
+  rm -f "$_OS_PLIST"
+}

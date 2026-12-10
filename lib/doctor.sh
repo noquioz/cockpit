@@ -73,12 +73,13 @@ _check_repo_state() {
 _check_sync() {
   # launchd ne connaît pas le HOME : en essai isolé, une tâche chargée est celle de la
   # vraie installation, pas celle de l'essai.
-  if [ -n "${COCKPIT_SKIP_LAUNCHD:-}" ]; then
-    say_warn "Synchronisation horaire non installée (COCKPIT_SKIP_LAUNCHD)." 2>&1
-  elif launchctl list ch.cockpit.pull >/dev/null 2>&1; then
-    say_ok "Synchronisation horaire (launchd)"
+  local skip
+  if skip="$(schedule_skipped)"; then
+    say_warn "Synchronisation horaire non installée ($skip)." 2>&1
+  elif os_schedule_status; then
+    say_ok "Synchronisation horaire ($(os_schedule_label))"
   else
-    _red "Tâche launchd ch.cockpit.pull absente : lance \`cockpit setup\`."
+    _red "$(os_schedule_missing_msg)"
   fi
   if [ -e "$PULL_SUSPENDED" ]; then
     say_warn "Mises à jour suspendues depuis un retour arrière : cockpit pull --reprendre" 2>&1

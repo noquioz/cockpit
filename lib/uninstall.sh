@@ -42,7 +42,7 @@ _uninstall_instruction() {
 }
 
 cmd_uninstall() {
-  local oui="" link plist domain answer root pdir
+  local oui="" link answer root pdir
   while [ $# -gt 0 ]; do
     case "$1" in
       --oui) oui=1 ;;
@@ -52,10 +52,8 @@ cmd_uninstall() {
   done
   root="$(cockpit_root)"
   pdir="$(profile_dir)"
-  plist="$HOME/Library/LaunchAgents/ch.cockpit.pull.plist"
-  domain="gui/$(id -u)"
-  echo "Cockpit va être retiré de ce Mac :"
-  echo "  - la synchronisation horaire (launchd) et son plist"
+  echo "Cockpit va être retiré de cette machine :"
+  echo "  - la synchronisation horaire ($(os_schedule_label))"
   echo "  - les liens de skills vers Cockpit dans ~/.claude/skills et ~/.codex/skills"
   echo "  - les MCP rendus par Cockpit (config.toml de Codex, Claude Code)"
   echo "  - les liens CLAUDE.md et AGENTS.md (l'ancienne version est remise si elle existe)"
@@ -69,10 +67,7 @@ cmd_uninstall() {
     fi
   fi
   backup_take uninstall --garder || return
-  if [ -z "${COCKPIT_SKIP_LAUNCHD:-}" ]; then
-    launchctl bootout "$domain/ch.cockpit.pull" >/dev/null 2>&1 || true
-  fi
-  rm -f "$plist"
+  os_schedule_remove
   while IFS= read -r link; do
     [ -n "$link" ] || continue
     os_link_remove "$link"

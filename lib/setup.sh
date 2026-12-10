@@ -368,11 +368,7 @@ _setup_apply() {
   provider_install || return
   provider_setup || return
   _link_apply
-  if [ -n "${COCKPIT_SKIP_LAUNCHD:-}" ]; then
-    say_warn "Synchronisation horaire non installée (COCKPIT_SKIP_LAUNCHD)."
-  else
-    install_launchd
-  fi
+  install_schedule
   cmd_doctor || rc="$SETUP_DOCTOR_RED"
   return "$rc"
 }

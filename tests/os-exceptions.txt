@@ -1,7 +1,6 @@
   plist="$HOME/Library/LaunchAgents/ch.cockpit.pull.plist"
   launchctl bootout "$domain/ch.cockpit.pull" >/dev/null 2>&1 || true
     if launchctl bootstrap "$domain" "$plist" 2>/dev/null; then
-  say_err "launchd refuse de charger ch.cockpit.pull, essaie : launchctl bootstrap $domain \"$plist\""
   command -v osascript >/dev/null 2>&1 || {
     out="$(osascript -e "$_SECRET_APPLESCRIPT" -- "$titre" "$lien" 2>"$errf")" || rc=$?
   elif launchctl list ch.cockpit.pull >/dev/null 2>&1; then
