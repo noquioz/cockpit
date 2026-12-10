@@ -58,7 +58,7 @@ google_use_home() {
 # google_home <compte> : dossier d'accès de gwscli pour ce compte. Le compte principal garde le
 # HOME normal, les autres ont un dossier isolé (à passer à google_use_home). Code 2 (avec la liste) pour un compte non déclaré.
 google_home() {
-  local account="$1" list principal
+  local account="$1" list principal root
   list="$(google_accounts)" || return 7
   case "$account" in
     ""|-*|*[!abcdefghijklmnopqrstuvwxyz0123456789-]*) ;;
@@ -68,7 +68,8 @@ google_home() {
         if [ "$account" = "$principal" ]; then
           printf '%s\n' "$HOME"
         else
-          printf '%s/cockpit/google-%s\n' "$(google_data_root)" "$account"
+          root="$(google_data_root)" || return 1
+          printf '%s/cockpit/google-%s\n' "$root" "$account"
         fi
         return 0
       fi ;;

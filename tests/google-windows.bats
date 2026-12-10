@@ -73,3 +73,12 @@ esac'
   [ "$status" -eq 0 ]
   [ "$output" = "py -3" ]
 }
+
+@test "windows : sans APPDATA, un compte isolé est refusé au lieu d'écrire à la racine" {
+  unset APPDATA
+  run "$G" famille gmail list_labels
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"APPDATA absent"* ]]
+  [ ! -s "$STUB_LOG" ]
+  [ ! -e /cockpit ]
+}
