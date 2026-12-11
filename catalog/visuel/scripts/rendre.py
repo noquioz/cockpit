@@ -48,9 +48,9 @@ def lire_donnees(source):
         brut = sys.stdin.read()
     else:
         try:
-            brut = Path(source).read_text(encoding="utf-8")
-        except OSError:
-            raise Erreur(f"Fichier de données introuvable ou illisible : {source}")
+            brut = Path(source).read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeDecodeError):
+            raise Erreur(f"Fichier de données introuvable ou illisible (UTF-8 attendu) : {source}")
     try:
         d = json.loads(brut)
     except ValueError as err:

@@ -169,7 +169,7 @@ Deux à cinq options. Chaque critère a une valeur par option, dans le même ord
 }
 ```
 
-`niveau` range les boîtes de haut en bas : 0 en haut, les boîtes d'un même niveau côte à côte. Donne un niveau plus grand à ce qui vient après ou en dessous. Quatre boîtes au plus par niveau pour rester lisible, trente au total. `groupe` colore la bordure et crée une légende. Libellés courts : trois ou quatre mots.
+`niveau` range les boîtes de haut en bas : 0 en haut, les boîtes d'un même niveau côte à côte. Donne un niveau plus grand à ce qui vient après ou en dessous. Quatre boîtes au plus par niveau pour rester lisible, trente au total. Relie de préférence des niveaux voisins : une flèche qui saute un niveau peut passer derrière une boîte. `groupe` colore la bordure et crée une légende. Libellés courts : trois ou quatre mots.
 
 ### `libre`
 

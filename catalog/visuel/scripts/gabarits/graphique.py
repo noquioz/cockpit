@@ -30,7 +30,7 @@ def _barres(categories, series, unite):
     def rang(nom, valeur, couleur):
         gauche = (min(valeur, 0.0) - bas) / etendue * 100
         return (
-            f'<div class="v-g-rang"><div class="v-g-nom">{e(nom)}</div>'
+            f'<div class="v-g-rang"><div class="v-g-nom" title="{e(nom)}">{e(nom)}</div>'
             f'<div class="v-g-piste c{couleur}"><i class="v-g-barre" style="left:{gauche:.2f}%;width:{abs(valeur) / etendue * 100:.2f}%"></i>{zero}</div>'
             f'<div class="v-g-val">{e(fmt(valeur) + unite)}</div></div>'
         )

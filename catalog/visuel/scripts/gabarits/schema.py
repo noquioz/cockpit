@@ -73,7 +73,7 @@ def rendre(d):
             noeuds[ident]["y"] = MARGE + r * (H + ECART_Y)
 
     liens, etiquettes = [], []
-    for i, lien in enumerate(d.get("liens") or []):
+    for i, lien in enumerate(liste(d, "liens", mini=0) if d.get("liens") is not None else []):
         ou = f"liens[{i}]"
         objet(lien, ou)
         de, vers = texte(lien, "de", ou=ou), texte(lien, "vers", ou=ou)

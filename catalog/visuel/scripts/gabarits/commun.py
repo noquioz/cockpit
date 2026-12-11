@@ -1,5 +1,6 @@
 """Contrôles et aides partagés par les gabarits."""
 import html
+import math
 
 
 class Erreur(Exception):
@@ -64,7 +65,7 @@ def choix(d, cle, valeurs, defaut=None, ou=""):
 
 
 def nombre(valeur, ou):
-    if isinstance(valeur, bool) or not isinstance(valeur, (int, float)) or valeur != valeur:
+    if isinstance(valeur, bool) or not isinstance(valeur, (int, float)) or not math.isfinite(valeur):
         raise Erreur(f"{ou} : nombre attendu")
     return float(valeur)
 

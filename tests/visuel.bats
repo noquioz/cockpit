@@ -72,6 +72,16 @@ refuse() {
   grep -qF '<p>entrée</p>' "$output"
 }
 
+@test "fichier de données avec marque d'ordre d'octets accepté, fichier non UTF-8 refusé" {
+  printf '\357\273\277{"html": "<p>x</p>"}' > "$D"
+  run "$V" libre "$D"
+  [ "$status" -eq 0 ]
+  printf '{"html": "\351"}' > "$D"
+  run "$V" libre "$D"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"UTF-8 attendu"* && "$output" != *Traceback* ]]
+}
+
 @test "usage et données invalides : code 2 et message" {
   run "$V"
   [ "$status" -eq 2 ]
@@ -219,6 +229,8 @@ refuse() {
   refuse graphique '{"categories": ["a"], "series": [{"nom": "1", "valeurs": [1]}, {"nom": "2", "valeurs": [1]}, {"nom": "3", "valeurs": [1]}, {"nom": "4", "valeurs": [1]}, {"nom": "5", "valeurs": [1]}, {"nom": "6", "valeurs": [1]}, {"nom": "7", "valeurs": [1]}]}' 'series : 6 éléments au plus'
   refuse graphique '{"categories": ["a", "b"], "series": [{"nom": "s", "valeurs": [1]}]}' 'series[0].valeurs : 2 valeurs attendues'
   refuse graphique '{"categories": ["a"], "series": [{"nom": "s", "valeurs": ["12"]}]}' 'series[0].valeurs[0] : nombre attendu'
+  refuse graphique '{"categories": ["a"], "series": [{"nom": "s", "valeurs": [Infinity]}]}' 'series[0].valeurs[0] : nombre attendu'
+  refuse graphique '{"categories": ["a"], "series": [{"nom": "s", "valeurs": [NaN]}]}' 'series[0].valeurs[0] : nombre attendu'
   refuse graphique '{"type": "camembert", "categories": ["a"], "series": [{"nom": "s", "valeurs": [1]}]}' 'type : « camembert » inconnu'
 }
 
@@ -237,7 +249,7 @@ refuse() {
   refuse schema '{"noeuds": [{"id": "a", "libelle": "A"}], "liens": [{"de": "a", "vers": "zz"}]}' "liens[0].vers : aucun nœud n'a l'id « zz »"
   refuse schema '{"noeuds": [{"id": "a", "libelle": "A", "niveau": "haut"}]}' 'noeuds[0].niveau'
   refuse schema '{"noeuds": [{"id": "a", "libelle": "A"}], "liens": [{"de": "a", "vers": "a"}]}' 'lui-même'
-  refuse schema '{"noeuds": [{"id": "a", "libelle": "A"}], "liens": "a-b"}' 'liens'
+  refuse schema '{"noeuds": [{"id": "a", "libelle": "A"}], "liens": "a-b"}' 'liens : liste attendue'
 }
 
 # --- skill et catalogue ---
