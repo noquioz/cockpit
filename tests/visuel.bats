@@ -186,7 +186,7 @@ refuse() {
   page="$(cat "$output")"
   [[ "$page" == *'Fait'* && "$page" == *'En cours'* && "$page" == *'À faire'* && "$page" == *'Bloqué'* ]]
   [[ "$page" == *'18 tables sur 31 comparées'* ]]
-  rendu etapes '{"etapes": [{"titre": "Seule"}]}'
+  rendu etapes '{"titre": "", "note": "", "etapes": [{"titre": "Seule", "detail": ""}]}'
   [ "$status" -eq 0 ]
   [[ "$page" == *'À faire'* ]]
   refuse etapes '{"etapes": [{"titre": "x", "statut": "fini"}]}' 'etapes[0].statut'

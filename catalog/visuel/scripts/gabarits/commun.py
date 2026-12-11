@@ -31,7 +31,7 @@ def en_texte(valeur, ou):
 
 
 def texte(d, cle, facultatif=False, ou=""):
-    if d.get(cle) is None:
+    if d.get(cle) is None or (facultatif and d[cle] == ""):
         if facultatif:
             return ""
         raise Erreur(f"{chemin(ou, cle)} : champ obligatoire absent")
