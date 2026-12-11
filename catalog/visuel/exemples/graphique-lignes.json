@@ -1,0 +1,11 @@
+{
+  "titre": "Temps de réponse moyen",
+  "type": "lignes",
+  "unite": "ms",
+  "categories": ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"],
+  "series": [
+    {"nom": "Site vitrine", "valeurs": [182, 176, 190, 240, 310, 205, 188]},
+    {"nom": "Boutique", "valeurs": [420, 435, 410, 520, 760, 480, 450]}
+  ],
+  "note": "Pic du vendredi pendant l'envoi de la lettre d'information."
+}

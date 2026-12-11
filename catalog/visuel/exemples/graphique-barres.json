@@ -1,0 +1,7 @@
+{
+  "titre": "Visites par canal",
+  "type": "barres",
+  "unite": "visites",
+  "categories": ["Recherche", "Accès direct", "Réseaux sociaux", "Lettre d'information", "Sites référents"],
+  "series": [{"nom": "Novembre", "valeurs": [12480, 6310, 4120, 2890, 940]}]
+}

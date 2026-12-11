@@ -1,0 +1,10 @@
+{
+  "titre": "Migration de la base de données",
+  "etapes": [
+    {"titre": "Sauvegarde complète", "statut": "fait", "detail": "Archive vérifiée, 2,4 Go"},
+    {"titre": "Copie vers le nouveau serveur", "statut": "fait"},
+    {"titre": "Contrôle des données", "statut": "en-cours", "detail": "18 tables sur 31 comparées"},
+    {"titre": "Bascule de l'application", "statut": "a-faire", "detail": "Coupure prévue de cinq minutes"},
+    {"titre": "Arrêt de l'ancien serveur", "statut": "bloque", "detail": "Attend ta confirmation"}
+  ]
+}

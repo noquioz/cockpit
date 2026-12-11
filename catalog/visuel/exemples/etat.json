@@ -1,0 +1,10 @@
+{
+  "titre": "État des services",
+  "elements": [
+    {"nom": "Site vitrine", "statut": "ok", "valeur": "182 ms", "detail": "Certificat valable 71 jours"},
+    {"nom": "Boutique", "statut": "alerte", "valeur": "1,9 s", "detail": "Temps de réponse en hausse depuis hier"},
+    {"nom": "API interne", "statut": "erreur", "valeur": "503", "detail": "Aucune réponse depuis 12 minutes"},
+    {"nom": "Sauvegarde nocturne", "statut": "ok", "valeur": "02:14"},
+    {"nom": "Serveur de préproduction", "statut": "inconnu", "detail": "Sonde non configurée"}
+  ]
+}

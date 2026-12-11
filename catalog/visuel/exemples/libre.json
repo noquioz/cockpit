@@ -1,0 +1,5 @@
+{
+  "titre": "Mise en page libre",
+  "html": "<p>Un fragment libre repose sur le socle : <span class=\"v-badge t-ok\"><b>✓</b> badge</span> et <span class=\"v-doux\">texte discret</span>.</p>",
+  "note": "À réserver aux cas qu'aucun gabarit ne couvre."
+}
