@@ -1,17 +1,18 @@
 ---
 name: visuel
-description: Montrer plutôt que décrire. Utiliser AVANT de rédiger une réponse qui contient une comparaison d'options sur plusieurs critères, un changement avant → après à confirmer ou à expliquer, l'état de trois éléments ou plus (sites, serveurs, tests, tâches), un processus ou un plan de quatre étapes ou plus, des chiffres avec une tendance ou une comparaison, ou des composants reliés entre eux (architecture, flux). Produit un visuel standard à partir de données JSON, affiché dans le fil (T3 Code) ou dans le navigateur (Claude Code, Codex), à la place d'un long texte. Aussi quand l'utilisateur tape /visuel ou demande un schéma, un graphique, un tableau comparatif ou « montre-moi ».
+description: Montrer plutôt qu'écrire. Utiliser AVANT de rédiger toute réponse qui ferait un pavé de texte, dès qu'elle explique une idée ou un fonctionnement (« c'est quoi », « comment ça marche », « pourquoi »), compare des options, montre un changement avant → après, donne l'état de plusieurs éléments (sites, serveurs, tests, tâches), décrit un processus ou un plan, présente des chiffres, ou relie des composants (architecture, flux). Produit une illustration animée ou un visuel standard à partir de données JSON, affiché dans le fil (T3 Code) ou dans le navigateur (Claude Code, Codex), et l'accompagne d'une image générée quand une métaphore aide à comprendre un concept. Aussi quand l'utilisateur tape /visuel ou demande un schéma, un graphique, une illustration, un tableau comparatif ou « montre-moi ».
 argument-hint: "[sujet à montrer, facultatif]"
 ---
 
 # Visuel
 
-Quand une réponse se comprend mieux en la voyant, affiche un visuel standard à la place d'un long texte. Tu n'écris pas de HTML : tu choisis un gabarit, tu fournis des données JSON, et un script produit la page.
+Moins de texte, plus de visuel. Dès qu'une réponse peut se voir, montre-la à la place d'un long texte. Tu n'écris pas de HTML : tu choisis un gabarit, tu fournis des données JSON, et un script produit la page.
 
 ## Quand afficher
 
 | La réponse contient | Gabarit |
 |---|---|
+| Une idée, un fonctionnement ou une cause à expliquer | `illustration` |
 | Deux options ou plus comparées sur plusieurs critères | `comparaison` |
 | Un changement à confirmer ou à expliquer | `avant-apres` |
 | L'état de trois éléments ou plus | `etat` |
@@ -22,17 +23,18 @@ Quand une réponse se comprend mieux en la voyant, affiche un visuel standard à
 
 ## Quand rester en texte
 
-- La réponse tient en cinq lignes ou moins.
+- La réponse tient en trois phrases ou moins.
 - C'est du code, une commande, un texte à copier ou un message à relire.
 - L'utilisateur a demandé une réponse courte, ou a écrit « en texte ».
 - Tu tournes sans écran : session distante, tâche planifiée, sous-agent.
 
-Dans le doute, reste en texte. Un visuel inutile coûte plus qu'un texte court.
+Dans le doute, montre. Si la réponse mêle plusieurs sujets, montre le plus important et propose le reste en une phrase.
 
 ## Règles
 
 - Un seul visuel par réponse, sauf demande contraire.
-- Le texte qui accompagne le visuel tient en trois lignes : la conclusion, puis ce que tu attends de l'utilisateur. Ne répète pas ce que le visuel montre.
+- Le texte qui accompagne le visuel tient en deux phrases : la conclusion, puis ce que tu attends de l'utilisateur. Ne répète pas ce que le visuel montre. Une réserve importante (risque, coût, incertitude) se dit toujours, même si elle ajoute une phrase.
+- Dans le visuel aussi, peu de mots : deux à quatre par libellé, un détail seulement s'il apporte quelque chose. Retire un élément plutôt que de tout montrer.
 - N'invente aucune donnée pour remplir un gabarit. Une valeur inconnue reste absente, ou prend le statut `inconnu`.
 - `/visuel` force un visuel pour le sujet donné, ou pour ta dernière réponse s'il n'y a pas d'argument.
 
@@ -71,6 +73,20 @@ Si l'aperçu est vide ou signale une erreur, réponds en texte et dis-le.
 
 **Sans écran, ou si l'ouverture échoue** : réponds en texte. Ne réessaie pas en boucle.
 
+## Ajouter une image générée
+
+Seulement avec le gabarit `illustration`, quand deux conditions sont réunies :
+
+- la réponse explique un **concept** qu'une métaphore concrète rend plus clair (un cache est une étagère à portée de main, un pare-feu est un videur à l'entrée),
+- un skill `image` est disponible, avec un moteur compris dans un abonnement.
+
+Jamais pour un état, des chiffres, un changement ou une décision, ni pour un simple dessin décoratif. Jamais de moteur payant de ta propre initiative.
+
+1. Affiche d'abord la scène animée : l'utilisateur a sa réponse sans attendre.
+2. Lance la génération en arrière-plan en suivant le skill `image`. Fichier à écrire : un chemin absolu dans le même dossier que la page produite, en `.png`.
+3. Prompt en anglais : la métaphore, trois ou quatre éléments au plus, puis `Minimalist isometric 3D illustration, landscape 16:9, soft clay-like matte shapes, generous empty space, soft studio lighting, deep near-black navy background, accents of electric blue, warm orange and mint green. Absolutely no text, no letters, no numbers, no logos.`
+4. À l'arrivée, regarde l'image. Si elle est juste, affiche-la avec le gabarit `illustration` et son champ `image`, sans refaire l'explication. Si elle trompe ou si la génération échoue, n'affiche rien et n'insiste pas : la scène suffit.
+
 ## Quand une décision est attendue
 
 Le visuel montre, le chat décide. Affiche le visuel, puis pose la question avec le mécanisme de questions à choix de l'outil (`AskUserQuestion` dans Claude Code, son équivalent dans Codex, sinon une question numérotée). La question doit se comprendre seule, sans le visuel sous les yeux.
@@ -94,7 +110,7 @@ Tous acceptent `titre` et `note` (une ligne discrète en bas), facultatifs. Tout
 }
 ```
 
-Deux à cinq options. Chaque critère a une valeur par option, dans le même ordre. `ton` : `bon`, `moyen` ou `mauvais`, facultatif. Une seule option recommandée, et seulement si tu en recommandes une.
+Une carte par option. Le premier critère s'affiche en grand sur chaque carte : mets-y le plus décisif, avec des valeurs courtes (un prix, un délai). Vise trois à cinq critères. Deux à cinq options. Chaque critère a une valeur par option, dans le même ordre. `ton` : `bon`, `moyen` ou `mauvais`, facultatif. Une seule option recommandée, et seulement si tu en recommandes une.
 
 ### `avant-apres`
 
@@ -121,7 +137,7 @@ Deux à cinq options. Chaque critère a une valeur par option, dans le même ord
 }
 ```
 
-`statut` : `ok`, `alerte`, `erreur` ou `inconnu`. `valeur` et `detail` sont facultatifs. Un résumé par statut s'affiche en tête. Mets les éléments à problème en premier.
+`statut` : `ok`, `alerte`, `erreur` ou `inconnu`. `valeur` et `detail` sont facultatifs. Un résumé par statut s'affiche en tête. Les éléments à problème passent en premier tout seuls, et une ou deux erreurs s'affichent en grand. `valeur` courte : un chiffre ou un mot.
 
 ### `etapes`
 
@@ -129,13 +145,13 @@ Deux à cinq options. Chaque critère a une valeur par option, dans le même ord
 {
   "etapes": [
     {"titre": "Sauvegarde complète", "statut": "fait", "detail": "Archive vérifiée"},
-    {"titre": "Contrôle des données", "statut": "en-cours"},
+    {"titre": "Contrôle des données", "statut": "en-cours", "avancement": 58},
     {"titre": "Bascule de l'application"}
   ]
 }
 ```
 
-`statut` : `fait`, `en-cours`, `a-faire` (par défaut) ou `bloque`. `detail` est facultatif.
+`statut` : `fait`, `en-cours`, `a-faire` (par défaut) ou `bloque`. `detail` est facultatif. `avancement` (0 à 100) s'affiche dans la pastille d'une étape en cours, seulement si tu connais le chiffre réel. Jusqu'à six étapes, elles forment un parcours. Au-delà, une liste verticale.
 
 ### `graphique`
 
@@ -151,15 +167,15 @@ Deux à cinq options. Chaque critère a une valeur par option, dans le même ord
 }
 ```
 
-`type` : `barres` (par défaut) pour comparer des catégories, `lignes` pour une évolution dans le temps. Une à six séries, une à vingt-quatre catégories, une valeur numérique par catégorie dans chaque série. `unite` est facultative.
+`type` : `barres` (par défaut) pour comparer des catégories, `lignes` pour une évolution dans le temps. Une à six séries, une à vingt-quatre catégories, une valeur numérique par catégorie dans chaque série. `unite` est facultative. En lignes, la dernière valeur de chaque série s'affiche en grand, avec son évolution depuis la première.
 
 ### `schema`
 
 ```json
 {
   "noeuds": [
-    {"id": "site", "libelle": "Site de vente", "niveau": 0, "groupe": "Application"},
-    {"id": "api", "libelle": "API des commandes", "niveau": 1, "groupe": "Application"},
+    {"id": "site", "libelle": "Site de vente", "icone": "boutique", "niveau": 0, "groupe": "Application"},
+    {"id": "api", "libelle": "API des commandes", "icone": "eclair", "detail": "valide", "niveau": 1, "groupe": "Application"},
     {"id": "base", "libelle": "Base de données", "niveau": 2, "groupe": "Données"}
   ],
   "liens": [
@@ -169,7 +185,31 @@ Deux à cinq options. Chaque critère a une valeur par option, dans le même ord
 }
 ```
 
-`niveau` range les boîtes de haut en bas : 0 en haut, les boîtes d'un même niveau côte à côte. Donne un niveau plus grand à ce qui vient après ou en dessous. Quatre boîtes au plus par niveau pour rester lisible, trente au total. Relie de préférence des niveaux voisins : une flèche qui saute un niveau peut passer derrière une boîte. `groupe` colore la bordure et crée une légende. Libellés courts : trois ou quatre mots.
+`niveau` range les boîtes de haut en bas : 0 en haut, les boîtes d'un même niveau côte à côte. Donne un niveau plus grand à ce qui vient après ou en dessous. Quatre boîtes au plus par niveau pour rester lisible, trente au total. Relie de préférence des niveaux voisins : une flèche qui saute un niveau peut passer derrière une boîte. `groupe` colore la boîte et crée une légende. `icone` (liste sous `illustration`) et `detail` (trois mots) sont facultatifs. Libellés courts : trois ou quatre mots.
+
+### `illustration`
+
+```json
+{
+  "titre": "C'est quoi un cache ?",
+  "reponse": "Une copie gardée tout près, pour ne pas refaire le long trajet.",
+  "acteurs": [
+    {"id": "toi", "icone": "personne", "nom": "Toi"},
+    {"id": "cache", "icone": "eclair", "nom": "Cache", "detail": "copie toute proche", "ton": "bon"},
+    {"id": "serveur", "icone": "serveur", "nom": "Serveur", "detail": "loin et occupé", "ton": "moyen"}
+  ],
+  "flux": [
+    {"de": "toi", "vers": "cache", "texte": "visites suivantes", "ton": "bon", "vitesse": "rapide"},
+    {"de": "toi", "vers": "serveur", "texte": "première visite", "ton": "moyen", "vitesse": "lent"}
+  ]
+}
+```
+
+Une scène : deux à cinq acteurs en ligne, dans l'ordre du trajet, et jusqu'à huit flux animés entre eux. `reponse` est la conclusion, en une phrase de 140 caractères au plus. `nom` : 18 caractères au plus, `detail` : 22, `texte` d'un flux : 30. `ton` : `bon`, `moyen`, `mauvais` ou `neutre`. `vitesse` : `rapide`, `normal` (par défaut) ou `lent`, pour faire sentir une différence de durée. Choisis des acteurs concrets plutôt que des notions abstraites.
+
+Icônes : `personne`, `equipe`, `robot`, `globe`, `ecran`, `telephone`, `serveur`, `base`, `cloud`, `eclair`, `engrenage`, `code`, `mail`, `message`, `cle`, `cadenas`, `bouclier`, `boutique`, `panier`, `carte`, `argent`, `camion`, `montagne`, `imprimante`, `maison`, `document`, `dossier`, `livre`, `image`, `calendrier`, `horloge`, `loupe`, `graphique`, `ampoule`, `fusee`, `coeur`, `lien`, `alerte`, `coche`.
+
+Pour une image générée, remplace `acteurs` et `flux` par son chemin absolu : `{"titre": "…", "reponse": "…", "image": "/chemin/absolu/cache.png"}`.
 
 ### `libre`
 

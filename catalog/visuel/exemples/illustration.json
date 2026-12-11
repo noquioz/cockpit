@@ -1,0 +1,13 @@
+{
+  "titre": "C'est quoi un cache ?",
+  "reponse": "Une copie gardée tout près, pour ne pas refaire le long trajet.",
+  "acteurs": [
+    {"id": "toi", "icone": "personne", "nom": "Toi"},
+    {"id": "cache", "icone": "eclair", "nom": "Cache", "detail": "copie toute proche", "ton": "bon"},
+    {"id": "serveur", "icone": "serveur", "nom": "Serveur", "detail": "loin et occupé", "ton": "moyen"}
+  ],
+  "flux": [
+    {"de": "toi", "vers": "cache", "texte": "visites suivantes", "ton": "bon", "vitesse": "rapide"},
+    {"de": "toi", "vers": "serveur", "texte": "première visite", "ton": "moyen", "vitesse": "lent"}
+  ]
+}

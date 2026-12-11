@@ -22,11 +22,11 @@ def rendre(d):
         defaut = "ajout" if not avant else "suppression" if not apres else "modification"
         ton, symbole, libelle = TYPES[choix(c, "type", list(TYPES), defaut=defaut, ou=ou)]
         lignes.append(
-            '<div class="v-aa-ligne">'
+            f'<div class="v-aa-ligne t-{ton}">'
             f'<div class="v-aa-nom"><span>{e(nom)}</span>{badge(ton, symbole, libelle)}</div>'
-            f'<div class="v-aa-avant{" barre" if avant else ""}">{e(avant) if avant else VIDE}</div>'
+            f'<div class="v-aa-avant{" barre" if avant else ""}{" long" if len(avant) > 12 else ""}">{e(avant) if avant else VIDE}</div>'
             '<div class="v-aa-fleche" aria-label="devient">→</div>'
-            f'<div class="v-aa-apres">{e(apres) if apres else VIDE}</div>'
+            f'<div class="v-aa-apres{" long" if len(apres) > 12 else ""}">{e(apres) if apres else VIDE}</div>'
             "</div>"
         )
     return '<div class="v-aa">\n' + "\n".join(lignes) + "\n</div>"
