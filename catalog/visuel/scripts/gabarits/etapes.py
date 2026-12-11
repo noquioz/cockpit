@@ -22,13 +22,13 @@ def rendre(d):
         ton, symbole, libelle = STATUTS[statut]
         titre = texte(et, "titre", ou=ou)
         detail = texte(et, "detail", facultatif=True, ou=ou)
-        puce = symbole or str(i + 1)
+        puce, muette = symbole or str(i + 1), ' aria-hidden="true"'
         if et.get("avancement") is not None:
             avancement = nombre(et["avancement"], f"{ou}.avancement")
             if not 0 <= avancement <= 100:
                 raise Erreur(f"{ou}.avancement : nombre entre 0 et 100 attendu")
             if statut == "en-cours":
-                puce = f"{fmt(round(avancement))}%"
+                puce, muette = f"{fmt(round(avancement))}%", ""
         trait = ""
         if i < len(etapes) - 1:
             courbe = "M0,0 C50,0 50,100 100,100" if i % 2 == 0 else "M0,100 C50,100 50,0 100,0"
@@ -37,7 +37,7 @@ def rendre(d):
                 f'<path d="{courbe}"/></svg>'
             )
         lignes.append(
-            f'<li class="v-etape {statut} t-{ton}">{trait}<div class="v-etape-puce" aria-hidden="true">{puce}</div>'
+            f'<li class="v-etape {statut} t-{ton}">{trait}<div class="v-etape-puce"{muette}>{puce}</div>'
             f'<div class="v-etape-corps"><div class="v-etape-titre">{e(titre)}</div>'
             f'<div class="v-etape-statut">{libelle}</div>'
             + (f'<div class="v-etape-detail">{e(detail)}</div>' if detail else "")

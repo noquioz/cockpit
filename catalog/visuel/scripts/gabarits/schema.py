@@ -1,5 +1,5 @@
 """Boîtes rangées par niveau, de haut en bas, reliées par des flèches. SVG à taille fixe."""
-from .commun import Erreur, choix, e, liste, objet, texte
+from .commun import Erreur, choix, e, equivalent, liste, objet, texte
 from .icones import ICONES, icone
 
 L, H, ECART_Y, MARGE, MARGE_Y = 160, 66, 62, 6, 20
@@ -83,7 +83,7 @@ def rendre(d):
             noeuds[ident]["x"] = depart + c * (L + ecart_x)
             noeuds[ident]["y"] = MARGE_Y + r * (H + ECART_Y)
 
-    liens, etiquettes = [], []
+    liens, etiquettes, relations = [], [], []
     for i, lien in enumerate(liste(d, "liens", mini=0) if d.get("liens") is not None else []):
         ou = f"liens[{i}]"
         objet(lien, ou)
@@ -100,7 +100,12 @@ def rendre(d):
             f'<circle class="v-mobile {couleur}" r="4.5"><animateMotion dur="2.2s" begin="-{i * 0.5 % 2.2:.1f}s" '
             f'repeatCount="indefinite" path="{chemin}"/></circle>'
         )
+        a, b = noeuds[de], noeuds[vers]
+        if a["y"] == b["y"] and abs(b["x"] - a["x"]) > L + ecart_x:
+            # Ce lien passe sous la rangée : lui laisser la place, avec son libellé.
+            hauteur = max(hauteur, int(a["y"] + H + ECART_Y * 0.45 + 18))
         libelle = texte(lien, "libelle", facultatif=True, ou=ou)
+        relations.append((a["libelle"], b["libelle"], libelle))
         if libelle:
             etiquettes.append(f'<text class="v-s-etiquette" x="{lx:.1f}" y="{ly + 4:.1f}">{e(libelle)}</text>')
 
@@ -127,8 +132,9 @@ def rendre(d):
         legende = '\n<div class="v-legende">' + "".join(
             f'<span class="c{i % 6 + 1}"><i></i>{e(g)}</span>' for i, g in enumerate(groupes)
         ) + "</div>"
+    alt = equivalent([n["libelle"] for n in noeuds.values()], relations)
     return (
-        f'<div class="v-defile"><svg class="v-schema-svg" width="{largeur}" height="{hauteur}" viewBox="0 0 {largeur} {hauteur}" role="img">\n'
+        f'<div class="v-defile"><svg class="v-schema-svg" width="{largeur}" height="{hauteur}" viewBox="0 0 {largeur} {hauteur}" role="img" aria-label="{alt}">\n'
         '<defs><marker id="v-pointe" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" '
         'markerUnits="userSpaceOnUse" orient="auto"><path class="v-s-pointe" d="M0,1 L10,5 L0,9 z"/></marker></defs>\n'
         + "\n".join(liens) + "\n" + "\n".join(boites) + "\n" + "\n".join(etiquettes)

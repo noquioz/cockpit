@@ -1,7 +1,7 @@
 """Scène animée qui explique une idée (acteurs et flux), ou image générée avec sa réponse."""
 from pathlib import Path
 
-from .commun import Erreur, choix, e, liste, objet, texte
+from .commun import Erreur, choix, e, equivalent, liste, objet, texte
 from .icones import ICONES, icone
 
 COTE, ETAGE, SOMMET = 96, 46, 34
@@ -148,8 +148,10 @@ def _scene(d):
             + icone(a["icone"], cx - 24, haut + COTE / 2 - 24, 48)
             + f'<text class="v-i-nom" x="{cx:.1f}" y="{haut + COTE + 24}">{e(a["nom"])}</text>{detail}</g>'
         )
+    noms_acteurs = [a["nom"] for a in acteurs.values()]
+    alt = equivalent(noms_acteurs, [(noms_acteurs[f["a"]], noms_acteurs[f["b"]], f["texte"]) for f in flux])
     return (
-        f'<div class="v-defile"><svg class="v-scene{" large" if largeur > 580 else ""}" viewBox="0 0 {largeur} {hauteur}" role="img">\n'
+        f'<div class="v-defile"><svg class="v-scene{" large" if largeur > 580 else ""}" viewBox="0 0 {largeur} {hauteur}" role="img" aria-label="{alt}">\n'
         '<defs><marker id="v-fleche" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" '
         'markerUnits="userSpaceOnUse" orient="auto"><path class="v-i-pointe" d="M1,1 L9,5 L1,9 z"/></marker></defs>\n'
         + "\n".join(traces + blocs + textes) + "\n</svg></div>"

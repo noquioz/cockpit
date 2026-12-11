@@ -309,6 +309,24 @@ refuse() {
   refuse illustration '{"image": "x.png"}' 'image : chemin absolu'
 }
 
+@test "schema : un lien qui saute une boîte sur la dernière rangée n'est pas coupé" {
+  rendu schema '{"noeuds": [{"id": "a", "libelle": "A"}, {"id": "b", "libelle": "B"}, {"id": "c", "libelle": "C"}], "liens": [{"de": "a", "vers": "c", "libelle": "saut"}]}'
+  [ "$status" -eq 0 ]
+  local h y
+  h="$(sed -n 's/.*<svg class="v-schema-svg" width="[0-9]*" height="\([0-9]*\)".*/\1/p' <<< "$page")"
+  y="$(sed -n 's/.*class="v-s-etiquette" x="[0-9.]*" y="\([0-9]*\).*/\1/p' <<< "$page")"
+  [ "$y" -lt "$h" ] || { echo "libellé à $y, hauteur $h"; return 1; }
+}
+
+@test "les dessins ont un texte équivalent pour les lecteurs d'écran" {
+  run "$V" illustration "$EX/illustration.json"
+  grep -qF 'aria-label="Toi, Cache, Serveur. Toi vers Cache : visites suivantes. Toi vers Serveur : première visite."' "$output"
+  run "$V" schema "$EX/schema.json"
+  grep -qF 'Navigateur du client vers Site de vente : HTTPS.' "$output"
+  rendu etapes '{"etapes": [{"titre": "x", "statut": "en-cours", "avancement": 58}]}'
+  [[ "$page" == *'<div class="v-etape-puce">58%</div>'* ]]
+}
+
 # --- skill et catalogue ---
 
 @test "SKILL.md liste les icônes disponibles et sa description reste sous la limite" {

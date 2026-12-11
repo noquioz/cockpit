@@ -84,7 +84,7 @@ Jamais pour un état, des chiffres, un changement ou une décision, ni pour un s
 
 1. Affiche d'abord la scène animée : l'utilisateur a sa réponse sans attendre.
 2. Lance la génération en arrière-plan en suivant le skill `image`. Fichier à écrire : un chemin absolu dans le même dossier que la page produite, en `.png`.
-3. Prompt en anglais : la métaphore, trois ou quatre éléments au plus, puis `Minimalist isometric 3D illustration, landscape 16:9, soft clay-like matte shapes, generous empty space, soft studio lighting, deep near-black navy background, accents of electric blue, warm orange and mint green. Absolutely no text, no letters, no numbers, no logos.`
+3. Prompt en anglais : la métaphore, trois ou quatre éléments au plus, puis `Minimalist isometric 3D illustration, landscape 16:9, soft clay-like matte shapes, generous empty space, soft studio lighting, deep near-black navy background, accents of electric blue, warm orange and mint green. Absolutely no text, no letters, no numbers, no logos.` Le prompt part chez un service externe : ni nom de personne, de client ou de projet, ni donnée privée.
 4. À l'arrivée, regarde l'image. Si elle est juste, affiche-la avec le gabarit `illustration` et son champ `image`, sans refaire l'explication. Si elle trompe ou si la génération échoue, n'affiche rien et n'insiste pas : la scène suffit.
 
 ## Quand une décision est attendue
