@@ -81,3 +81,9 @@ def fmt(valeur):
 
 def badge(ton, symbole, libelle):
     return f'<span class="v-badge t-{ton}"><b aria-hidden="true">{e(symbole)}</b> {e(libelle)}</span>'
+
+
+def equivalent(noms, liens):
+    """Texte équivalent d'un dessin, pour les lecteurs d'écran. liens : (de, vers, libellé facultatif)."""
+    phrases = [", ".join(noms)] + [f"{de} vers {vers}" + (f" : {libelle}" if libelle else "") for de, vers, libelle in liens]
+    return e(". ".join(phrases) + ".")

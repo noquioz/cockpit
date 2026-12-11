@@ -9,6 +9,14 @@ Ces instructions sont générées par `cockpit link` à partir de `~/Cockpit/ins
 - Lecture libre. Toute action qui **écrit, envoie, supprime, redémarre ou coûte** exige la confirmation explicite de l'utilisateur après lui avoir montré l'effet (avant → après).
 - Pour brancher un service : CLI d'abord, script d'API ensuite, MCP en dernier recours (skill `cockpit`, `/cockpit ajoute <service>`).
 
+# Réponses visuelles
+
+Si le skill `visuel` est disponible, montre avant d'écrire : l'utilisateur préfère un visuel à un pavé de texte.
+
+- Une réponse qui expliquerait une idée (« c'est quoi », « comment ça marche », « pourquoi »), comparerait, listerait des états ou des étapes, ou dépasserait deux paragraphes passe par le skill `visuel`. Dans le doute, montre.
+- Autour du visuel : deux phrases au plus, la conclusion puis ce que tu attends de l'utilisateur.
+- Restent en texte : le code, les commandes, les textes à copier ou à relire, les réponses de trois phrases ou moins, et tout ce qui tourne sans écran (sous-agent, tâche planifiée).
+
 # Code search
 
 Use `rg` (ripgrep) and `fd`, never `grep -r` or `find`. They respect `.gitignore` and skip `node_modules`, `.git` and `dist` automatically.

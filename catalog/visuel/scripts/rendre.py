@@ -30,6 +30,7 @@ GABARITS = {
     "etapes": "etapes",
     "graphique": "graphique",
     "schema": "schema",
+    "illustration": "illustration",
     "libre": "libre",
 }
 JOURS_GARDES = 7
@@ -65,7 +66,8 @@ def page(gabarit, d, cible):
         raise Erreur(f"Gabarit inconnu : {gabarit}. Gabarits : {', '.join(GABARITS)}")
     titre = texte(d, "titre", facultatif=True)
     note = texte(d, "note", facultatif=True)
-    fragment = importlib.import_module(f"gabarits.{GABARITS[gabarit]}").rendre(d)
+    module = importlib.import_module(f"gabarits.{GABARITS[gabarit]}")
+    fragment = module.rendre(d, cible) if gabarit == "illustration" else module.rendre(d)
     css = (ICI / "socle.css").read_text(encoding="utf-8")
     entete = f'<h1 class="v-titre">{e(titre)}</h1>\n' if titre and cible == "navigateur" else ""
     pied = f'\n<p class="v-note">{e(note)}</p>' if note else ""
@@ -82,7 +84,7 @@ def dossier_de_sortie():
     dossier = Path(tempfile.gettempdir()) / "cockpit-visuel"
     dossier.mkdir(parents=True, exist_ok=True)
     limite = time.time() - JOURS_GARDES * 86400
-    for ancien in dossier.glob("*.html"):
+    for ancien in [*dossier.glob("*.html"), *dossier.glob("*.png")]:
         try:
             if ancien.stat().st_mtime < limite:
                 ancien.unlink()

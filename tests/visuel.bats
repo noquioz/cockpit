@@ -100,10 +100,12 @@ refuse() {
 @test "les pages de plus de sept jours sont retirées, les récentes gardées" {
   mkdir -p "$TMPDIR/cockpit-visuel"
   touch -t 202001010000 "$TMPDIR/cockpit-visuel/vieille.html"
+  touch -t 202001010000 "$TMPDIR/cockpit-visuel/vieille.png"
   touch "$TMPDIR/cockpit-visuel/recente.html"
   rendu libre '{"html": "<p>x</p>"}'
   [ "$status" -eq 0 ]
   [ ! -e "$TMPDIR/cockpit-visuel/vieille.html" ]
+  [ ! -e "$TMPDIR/cockpit-visuel/vieille.png" ]
   [ -e "$TMPDIR/cockpit-visuel/recente.html" ]
 }
 
@@ -144,7 +146,8 @@ refuse() {
   [[ "$page" == *'Recommandée'* ]]
   [[ "$page" == *'Coût mensuel'* ]]
   [[ "$page" == *'t-erreur'* ]]
-  [ "$(grep -o 'class="reco"' <<< "$page" | wc -l | tr -d ' ')" -eq 6 ]
+  [ "$(grep -o 'class="v-carte reco"' <<< "$page" | wc -l | tr -d ' ')" -eq 1 ]
+  [ "$(grep -oE 'class="v-carte[ "]' <<< "$page" | wc -l | tr -d ' ')" -eq 3 ]
 }
 
 @test "comparaison : données refusées avec le chemin du champ" {
@@ -200,6 +203,22 @@ refuse() {
   [ "$status" -eq 0 ]
   [[ "$page" == *'À faire'* ]]
   refuse etapes '{"etapes": [{"titre": "x", "statut": "fini"}]}' 'etapes[0].statut'
+  rendu etapes '{"etapes": [{"titre": "x", "statut": "en-cours", "avancement": 58}]}'
+  [ "$status" -eq 0 ]
+  [[ "$page" == *'58%'* && "$page" == *'v-route'* ]]
+  refuse etapes '{"etapes": [{"titre": "x", "avancement": 120}]}' 'etapes[0].avancement'
+}
+
+@test "etapes : au-delà de six, la liste reste verticale" {
+  rendu etapes '{"etapes": [{"titre": "1"}, {"titre": "2"}, {"titre": "3"}, {"titre": "4"}, {"titre": "5"}, {"titre": "6"}, {"titre": "7"}]}'
+  [ "$status" -eq 0 ]
+  [[ "$page" != *'class="v-etapes-liste v-route"'* ]]
+}
+
+@test "etat : les erreurs passent en tête et en grand, même données en dernier" {
+  rendu etat '{"elements": [{"nom": "Aaa", "statut": "ok"}, {"nom": "Bbb", "statut": "erreur"}]}'
+  [ "$status" -eq 0 ]
+  [[ "$page" == *'Bbb'*'Aaa'* && "$page" == *'v-tuile grande t-erreur'* ]]
 }
 
 @test "graphique : barres et lignes avec séries, catégories, valeurs et unité" {
@@ -252,16 +271,85 @@ refuse() {
   refuse schema '{"noeuds": [{"id": "a", "libelle": "A"}], "liens": "a-b"}' 'liens : liste attendue'
 }
 
+@test "schema : icône, détail et flux animés" {
+  rendu schema '{"noeuds": [{"id": "a", "libelle": "Site", "icone": "globe", "detail": "vend"}, {"id": "b", "libelle": "Base", "niveau": 1}], "liens": [{"de": "a", "vers": "b"}]}'
+  [ "$status" -eq 0 ]
+  [[ "$page" == *'v-icone'* && "$page" == *'>vend<'* && "$page" == *'<animateMotion'* ]]
+  refuse schema '{"noeuds": [{"id": "a", "libelle": "A", "icone": "licorne"}]}' 'noeuds[0].icone : « licorne » inconnu'
+}
+
+@test "illustration : scène avec acteurs, flux et réponse" {
+  run "$V" illustration "$EX/illustration.json"
+  [ "$status" -eq 0 ]
+  page="$(cat "$output")"
+  [[ "$page" == *'tout près'* && "$page" == *'Serveur'* && "$page" == *'première visite'* ]]
+  [ "$(grep -o '<animateMotion' <<< "$page" | wc -l | tr -d ' ')" -eq 2 ]
+  [[ "$page" == *'prefers-reduced-motion'* ]]
+}
+
+@test "illustration : données refusées" {
+  refuse illustration '{}' 'acteurs ou image'
+  refuse illustration '{"acteurs": [{"id": "a", "icone": "globe", "nom": "A"}]}' 'acteurs : au moins 2'
+  refuse illustration '{"acteurs": [{"id": "a", "icone": "x", "nom": "A"}, {"id": "b", "icone": "globe", "nom": "B"}]}' 'acteurs[0].icone'
+  refuse illustration '{"acteurs": [{"id": "a", "icone": "globe", "nom": "A"}, {"id": "a", "icone": "globe", "nom": "B"}]}' 'acteurs[1].id'
+  refuse illustration '{"acteurs": [{"id": "a", "icone": "globe", "nom": "A"}, {"id": "b", "icone": "globe", "nom": "B"}], "flux": [{"de": "a", "vers": "z"}]}' 'flux[0].vers'
+  refuse illustration '{"acteurs": [{"id": "a", "icone": "globe", "nom": "Un nom beaucoup trop long pour tenir"}, {"id": "b", "icone": "globe", "nom": "B"}]}' 'acteurs[0].nom : 18 caractères au plus'
+}
+
+@test "illustration : image générée, chemin absolu dans le fil et adresse de fichier dans le navigateur" {
+  local img="$BATS_TEST_TMPDIR/mon image.png"
+  printf 'x' > "$img"
+  rendu illustration "{\"image\": \"$img\", \"titre\": \"Le cache\", \"reponse\": \"Tout près.\"}"
+  [ "$status" -eq 0 ]
+  [[ "$page" == *"src=\"$img\""* && "$page" == *'alt="Le cache"'* ]]
+  rendu illustration "{\"image\": \"$img\"}" --cible navigateur
+  [ "$status" -eq 0 ]
+  [[ "$page" == *'src="file:///'*'mon%20image.png"'* ]]
+  refuse illustration '{"image": "/absent/x.png"}' 'image : fichier introuvable'
+  refuse illustration '{"image": "x.png"}' 'image : chemin absolu'
+}
+
+@test "schema : un lien qui saute une boîte sur la dernière rangée n'est pas coupé" {
+  rendu schema '{"noeuds": [{"id": "a", "libelle": "A"}, {"id": "b", "libelle": "B"}, {"id": "c", "libelle": "C"}], "liens": [{"de": "a", "vers": "c", "libelle": "saut"}]}'
+  [ "$status" -eq 0 ]
+  local h y
+  h="$(sed -n 's/.*<svg class="v-schema-svg" width="[0-9]*" height="\([0-9]*\)".*/\1/p' <<< "$page")"
+  y="$(sed -n 's/.*class="v-s-etiquette" x="[0-9.]*" y="\([0-9]*\).*/\1/p' <<< "$page")"
+  [ "$y" -lt "$h" ] || { echo "libellé à $y, hauteur $h"; return 1; }
+}
+
+@test "les dessins ont un texte équivalent pour les lecteurs d'écran" {
+  run "$V" illustration "$EX/illustration.json"
+  grep -qF 'aria-label="Toi, Cache, Serveur. Toi vers Cache : visites suivantes. Toi vers Serveur : première visite."' "$output"
+  run "$V" schema "$EX/schema.json"
+  grep -qF 'Navigateur du client vers Site de vente : HTTPS.' "$output"
+  rendu etapes '{"etapes": [{"titre": "x", "statut": "en-cours", "avancement": 58}]}'
+  [[ "$page" == *'<div class="v-etape-puce">58%</div>'* ]]
+}
+
 # --- skill et catalogue ---
+
+@test "SKILL.md liste les icônes disponibles et sa description reste sous la limite" {
+  local i
+  for i in $(python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from gabarits.icones import ICONES; print(*ICONES)' "$REPO/catalog/visuel/scripts"); do
+    grep -qF "\`$i\`" "$REPO/catalog/visuel/SKILL.md" || { echo "icône absente : $i"; return 1; }
+  done
+  run python3 -c 'import sys; d=[l for l in open(sys.argv[1], encoding="utf-8") if l.startswith("description:")][0]; sys.exit(len(d) > 1024)' "$REPO/catalog/visuel/SKILL.md"
+  [ "$status" -eq 0 ]
+}
+
+@test "les instructions communes demandent de montrer plutôt que d'écrire" {
+  grep -qF 'skill `visuel`' "$REPO/instructions/base.md"
+}
 
 @test "SKILL.md décrit chaque gabarit, et chaque gabarit a un exemple" {
   local g
-  for g in comparaison avant-apres etat etapes graphique schema libre; do
+  for g in comparaison avant-apres etat etapes graphique schema illustration libre; do
     grep -qF "\`$g\`" "$REPO/catalog/visuel/SKILL.md" || { echo "gabarit absent de SKILL.md : $g"; return 1; }
     ls "$EX/$g"*.json >/dev/null 2>&1 || { echo "exemple absent : $g"; return 1; }
     refuse "$g" '[]' 'objet JSON'
   done
-  refuse inconnu '{}' 'comparaison, avant-apres, etat, etapes, graphique, schema, libre'
+  refuse inconnu '{}' 'comparaison, avant-apres, etat, etapes, graphique, schema, illustration, libre'
 }
 
 @test "le skill est dans l'index du catalogue, sans secret ni signal" {

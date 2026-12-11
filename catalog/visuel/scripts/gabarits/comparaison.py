@@ -1,18 +1,24 @@
-"""Options en colonnes, critères en lignes, option recommandée mise en avant."""
-from .commun import Erreur, badge, choix, e, en_texte, liste, objet, texte
+"""Une carte par option, la recommandée en grand. Le premier critère sert de chiffre vedette."""
+from .commun import Erreur, choix, e, en_texte, liste, objet, texte
 
 TONS = {"bon": ("ok", "✓"), "moyen": ("alerte", "~"), "mauvais": ("erreur", "✕")}
 
 
-def _cellule(valeur, ou):
+def _valeur(valeur, ou):
+    """Texte et ton (vide si aucun) d'une valeur."""
     if isinstance(valeur, dict):
-        ton = choix(valeur, "ton", list(TONS), defaut="", ou=ou)
-        contenu = e(texte(valeur, "texte", ou=ou))
-        if ton:
-            classe, symbole = TONS[ton]
-            contenu = f'<span class="v-ton t-{classe}" aria-hidden="true">{symbole}</span>{contenu}'
-        return contenu
-    return e(en_texte(valeur, ou))
+        return texte(valeur, "texte", ou=ou), choix(valeur, "ton", list(TONS), defaut="", ou=ou)
+    return en_texte(valeur, ou), ""
+
+
+def _critere(nom, valeur, ton, vedette, longue):
+    classe, symbole = TONS.get(ton, ("neutre", "•"))
+    if vedette:
+        return f'<div class="v-vedette{" long" if longue else ""}"><dt>{e(nom)}</dt><dd>{e(valeur)}</dd></div>'
+    return (
+        f'<div class="v-critere t-{classe}"><i aria-hidden="true">{symbole}</i>'
+        f"<dt>{e(nom)}</dt><dd>{e(valeur)}</dd></div>"
+    )
 
 
 def rendre(d):
@@ -23,24 +29,23 @@ def rendre(d):
             options.append((texte(o, "nom", ou=ou), bool(o.get("recommandee"))))
         else:
             options.append((en_texte(o, ou), False))
-    lignes = []
+    contenus = [[] for _ in options]
     for i, c in enumerate(liste(d, "criteres")):
         ou = f"criteres[{i}]"
         objet(c, ou)
+        nom = texte(c, "nom", ou=ou)
         valeurs = liste(c, "valeurs", ou=ou)
         if len(valeurs) != len(options):
             raise Erreur(f"{ou}.valeurs : {len(options)} valeurs attendues (une par option), {len(valeurs)} reçues")
-        cellules = "".join(
-            ('<td class="reco">' if options[j][1] else "<td>") + _cellule(v, f"{ou}.valeurs[{j}]") + "</td>"
-            for j, v in enumerate(valeurs)
-        )
-        lignes.append(f'<tr><th scope="row">{e(texte(c, "nom", ou=ou))}</th>{cellules}</tr>')
-    entetes = "".join(
-        f'<th scope="col" class="reco">{badge("accent", "★", "Recommandée")}{e(nom)}</th>' if reco
-        else f'<th scope="col">{e(nom)}</th>'
-        for nom, reco in options
-    )
-    return (
-        '<div class="v-defile"><table class="v-table">\n'
-        f"<thead><tr><td></td>{entetes}</tr></thead>\n<tbody>\n" + "\n".join(lignes) + "\n</tbody>\n</table></div>"
-    )
+        lues = [_valeur(v, f"{ou}.valeurs[{j}]") for j, v in enumerate(valeurs)]
+        # Même taille sur toutes les cartes : la plus longue valeur décide.
+        longue = max(len(v) for v, _ in lues) > 13
+        for contenu, (valeur, ton) in zip(contenus, lues):
+            contenu.append(_critere(nom, valeur, ton, i == 0, longue))
+    cartes = [
+        f'<section class="v-carte{" reco" if reco else ""}">'
+        + ('<div class="v-sceau">★ Recommandée</div>' if reco else "")
+        + f'<h2>{e(nom)}</h2><dl>{"".join(contenu)}</dl></section>'
+        for (nom, reco), contenu in zip(options, contenus)
+    ]
+    return '<div class="v-cartes">\n' + "\n".join(cartes) + "\n</div>"
