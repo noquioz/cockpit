@@ -1,0 +1,10 @@
+{
+  "titre": "Changements proposés sur la zone DNS",
+  "changements": [
+    {"libelle": "Enregistrement A racine", "avant": "203.0.113.10", "apres": "203.0.113.42"},
+    {"libelle": "Durée de vie (TTL)", "avant": "3600 s", "apres": "300 s"},
+    {"libelle": "Enregistrement CNAME www", "apres": "exemple.test."},
+    {"libelle": "Enregistrement TXT de vérification", "avant": "verification=abc123", "type": "suppression"}
+  ],
+  "note": "Rien n'est modifié tant que tu n'as pas confirmé."
+}

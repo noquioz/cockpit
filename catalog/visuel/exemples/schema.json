@@ -1,0 +1,19 @@
+{
+  "titre": "Parcours d'une commande",
+  "noeuds": [
+    {"id": "client", "libelle": "Navigateur du client", "niveau": 0},
+    {"id": "site", "libelle": "Site de vente", "niveau": 1, "groupe": "Application"},
+    {"id": "api", "libelle": "API des commandes", "niveau": 2, "groupe": "Application"},
+    {"id": "paiement", "libelle": "Prestataire de paiement", "niveau": 2, "groupe": "Service externe"},
+    {"id": "base", "libelle": "Base de données", "niveau": 3, "groupe": "Données"},
+    {"id": "mail", "libelle": "Envoi des courriels de confirmation", "niveau": 3, "groupe": "Service externe"}
+  ],
+  "liens": [
+    {"de": "client", "vers": "site", "libelle": "HTTPS"},
+    {"de": "site", "vers": "api", "libelle": "commande"},
+    {"de": "site", "vers": "paiement", "libelle": "redirection"},
+    {"de": "paiement", "vers": "api", "libelle": "confirmation"},
+    {"de": "api", "vers": "base"},
+    {"de": "api", "vers": "mail"}
+  ]
+}

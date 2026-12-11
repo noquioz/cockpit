@@ -1,0 +1,16 @@
+{
+  "titre": "Où héberger l'application",
+  "options": [
+    {"nom": "Serveur dédié"},
+    {"nom": "Plateforme gérée", "recommandee": true},
+    {"nom": "Hébergement mutualisé"}
+  ],
+  "criteres": [
+    {"nom": "Coût mensuel", "valeurs": [{"texte": "40 CHF", "ton": "moyen"}, {"texte": "25 CHF", "ton": "bon"}, {"texte": "9 CHF", "ton": "bon"}]},
+    {"nom": "Mise en service", "valeurs": [{"texte": "Une journée", "ton": "mauvais"}, {"texte": "Une heure", "ton": "bon"}, {"texte": "Une heure", "ton": "bon"}]},
+    {"nom": "Maintenance", "valeurs": [{"texte": "À ta charge", "ton": "mauvais"}, {"texte": "Incluse", "ton": "bon"}, {"texte": "Incluse", "ton": "bon"}]},
+    {"nom": "Montée en charge", "valeurs": [{"texte": "Manuelle", "ton": "moyen"}, {"texte": "Automatique", "ton": "bon"}, {"texte": "Limitée", "ton": "mauvais"}]},
+    {"nom": "Sauvegardes", "valeurs": ["À configurer", "Quotidiennes", "Hebdomadaires"]}
+  ],
+  "note": "Prix indicatifs pour une application de petite taille."
+}

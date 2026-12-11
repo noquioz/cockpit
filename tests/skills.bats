@@ -10,7 +10,7 @@ field() { awk -v k="$2" 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f&&index(
 }
 
 @test "les skills de service sont dans le catalogue" {
-  for s in notion supabase n8n google coolify infomaniak bexio code-review git super; do
+  for s in notion supabase n8n google coolify infomaniak bexio code-review git super visuel; do
     [ -f "$REPO/catalog/$s/SKILL.md" ] || { echo "absent du catalogue : $s"; return 1; }
     [ ! -e "$REPO/skills/$s" ] || { echo "encore dans skills/ : $s"; return 1; }
   done

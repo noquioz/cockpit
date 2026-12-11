@@ -91,6 +91,15 @@
     "why": "Raccourci /super vers superpowers : brainstorming, spec puis exécution avec un seul point de validation."
   },
   {
+    "id": "visuel",
+    "type": "skill",
+    "signals": { "apps": [], "brew": [], "cli": [], "mcp": [] },
+    "auth_check": null,
+    "secrets": [],
+    "replaces_mcp": [],
+    "why": "Réponses visuelles standard (comparaison, avant → après, état, étapes, graphique, schéma) à la place des longs textes."
+  },
+  {
     "id": "gh",
     "type": "cli",
     "signals": { "apps": ["GitHub Desktop"], "brew": ["gh"], "cli": ["gh"], "mcp": ["github"] },
